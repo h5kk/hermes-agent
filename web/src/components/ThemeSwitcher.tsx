@@ -11,6 +11,20 @@ import type { DashboardTheme, FontChoice, ThemeListEntry } from "@/themes";
 import { useI18n } from "@/i18n";
 import { cn } from "@/lib/utils";
 
+const DROPDOWN_MIN_WIDTH_PX = 240;
+const DROPDOWN_VIEWPORT_MARGIN_PX = 8;
+
+function clampedDropdownLeft(left: number): number {
+  if (typeof window === "undefined") return left;
+  return Math.max(
+    DROPDOWN_VIEWPORT_MARGIN_PX,
+    Math.min(
+      left,
+      window.innerWidth - DROPDOWN_MIN_WIDTH_PX - DROPDOWN_VIEWPORT_MARGIN_PX,
+    ),
+  );
+}
+
 /**
  * Compact theme picker mounted next to the language switcher in the header.
  * Each dropdown row shows a 3-stop swatch (background / midground / warm
@@ -81,8 +95,7 @@ export function ThemeSwitcher({ collapsed = false, dropUp = false }: ThemeSwitch
 
           {!collapsed && (
             <Typography
-              mondwest
-              className="hidden sm:inline text-display tracking-wide text-xs"
+              className="hidden text-xs sm:inline"
             >
               {label}
             </Typography>
@@ -120,22 +133,24 @@ export function ThemeSwitcher({ collapsed = false, dropUp = false }: ThemeSwitch
             ref={dropdownRef}
             aria-label={sheetTitle}
             className={cn(
-              "min-w-[240px] max-h-[70dvh] overflow-y-auto",
-              "border border-current/20 bg-background-base/95 backdrop-blur-sm",
+              "min-w-[240px] max-h-[70dvh] overflow-y-auto rounded-[20px]",
+              "border border-white/10 bg-card/85 backdrop-blur-xl",
               "shadow-[0_12px_32px_-8px_rgba(0,0,0,0.6)]",
               dropUp ? "fixed z-[100]" : "absolute z-50 right-0 top-full mt-1",
             )}
             role="listbox"
             style={
               dropUp && rect
-                ? { bottom: window.innerHeight - rect.top + 4, left: rect.left }
+                ? {
+                    bottom: window.innerHeight - rect.top + 4,
+                    left: clampedDropdownLeft(rect.left),
+                  }
                 : undefined
             }
           >
-            <div className="border-b border-current/20 px-3 py-2">
+            <div className="border-b border-white/10 px-3 py-2">
               <Typography
-                mondwest
-                className="text-display text-xs tracking-[0.12em] text-text-tertiary"
+                className="text-xs font-medium text-text-tertiary"
               >
                 {sheetTitle}
               </Typography>
@@ -192,8 +207,7 @@ function ThemeSwitcherOptions({
 
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <Typography
-                mondwest
-                className="truncate text-display text-xs tracking-wide"
+                className="truncate text-xs font-medium"
               >
                 {th.label}
               </Typography>
@@ -231,12 +245,11 @@ function FontSection({ fontChoices, fontId, setFont }: FontSectionProps) {
   const order: FontChoice["category"][] = ["sans", "serif", "mono"];
   return (
     <>
-      <div className="mt-1 border-t border-current/20 px-3 pb-1 pt-2">
+      <div className="mt-1 border-t border-white/10 px-3 pb-1 pt-2">
         <span className="inline-flex items-center gap-1.5">
           <Type className="h-3 w-3 text-text-tertiary" />
           <Typography
-            mondwest
-            className="text-display text-xs tracking-[0.12em] text-text-tertiary"
+            className="text-xs font-medium text-text-tertiary"
           >
             {t.theme?.fontTitle ?? "Font"}
           </Typography>
@@ -275,7 +288,7 @@ function FontSection({ fontChoices, fontId, setFont }: FontSectionProps) {
         return (
           <div key={cat}>
             <div className="px-3 pb-0.5 pt-1.5">
-              <Typography className="text-[0.65rem] uppercase tracking-[0.1em] text-text-tertiary">
+              <Typography className="text-[0.65rem] font-medium text-text-tertiary">
                 {catLabel}
               </Typography>
             </div>
@@ -331,7 +344,7 @@ function ThemeSwatch({ theme }: { theme: DashboardTheme }) {
   return (
     <div
       aria-hidden
-      className="flex h-4 w-9 shrink-0 overflow-hidden border border-current/20"
+      className="flex h-4 w-9 shrink-0 overflow-hidden rounded-xl border border-white/10"
     >
       <span className="flex-1" style={{ background: c1 }} />
       <span className="flex-1" style={{ background: c2 }} />
@@ -344,7 +357,7 @@ function PlaceholderSwatch() {
   return (
     <div
       aria-hidden
-      className="h-4 w-9 shrink-0 border border-dashed border-current/20"
+      className="h-4 w-9 shrink-0 rounded-xl border border-dashed border-white/10 bg-muted/40"
     />
   );
 }

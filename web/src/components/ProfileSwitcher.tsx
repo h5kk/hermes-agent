@@ -30,16 +30,16 @@ export function ProfileSwitcher({ collapsed }: { collapsed?: boolean }) {
       <Users
         className={cn(
           "h-3.5 w-3.5 shrink-0",
-          isOther ? "text-amber-300" : "text-text-tertiary",
+          isOther ? "text-[#FF9F0A]" : "text-text-tertiary",
         )}
       />
       <select
         aria-label={t.app.managingProfile ?? "Managing profile"}
         className={cn(
-          "h-7 w-full min-w-0 rounded-none border bg-background px-1 text-xs",
+          "h-7 w-full min-w-0 rounded-xl border bg-card/70 px-2 text-xs",
           isOther
-            ? "border-amber-500/50 text-amber-300"
-            : "border-border text-text-secondary",
+            ? "border-[#FF9F0A]/50 text-[#FF9F0A]"
+            : "border-white/10 text-text-secondary",
           collapsed && "lg:hidden",
         )}
         value={profile}

@@ -6,7 +6,6 @@ import {
   onPluginRegistered,
 } from "./registry";
 import { useI18n } from "@/i18n";
-import { cn } from "@/lib/utils";
 import type { Translations } from "@/i18n/types";
 
 /** Renders a plugin tab once its bundle has called `register()`. */
@@ -33,10 +32,7 @@ export function PluginPage({ name }: { name: string }) {
     const message = formatPluginError(loadError, t);
     return (
       <div
-        className={cn(
-          "max-w-lg p-4",
-          "font-mondwest text-sm tracking-[0.08em] text-text-secondary",
-        )}
+        className="max-w-lg rounded-[20px] border border-white/10 bg-card/70 p-4 text-sm text-text-secondary"
         role="alert"
       >
         {message}
@@ -46,10 +42,7 @@ export function PluginPage({ name }: { name: string }) {
 
   return (
     <div
-      className={cn(
-        "flex items-center gap-2 p-4",
-        "font-mondwest text-sm tracking-[0.1em] text-text-tertiary",
-      )}
+      className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-muted/40 p-4 text-sm text-text-tertiary"
     >
       <Spinner className="shrink-0" />
       <span>{t.common.loading}</span>

@@ -222,7 +222,7 @@ export function ToolsetConfigDrawer({ toolset, profile, onClose, onChanged }: Pr
       <div
         className={cn(
           themedBody,
-          "relative w-full max-w-2xl max-h-[85vh] border border-border bg-card shadow-2xl flex flex-col",
+          "relative flex max-h-[85vh] w-full max-w-2xl flex-col rounded-[20px] border border-white/10 bg-card/85 shadow-2xl backdrop-blur-xl",
         )}
       >
         <Button
@@ -236,12 +236,18 @@ export function ToolsetConfigDrawer({ toolset, profile, onClose, onChanged }: Pr
         </Button>
 
         {/* Header — toolset identity + enable toggle */}
-        <header className="p-5 pb-3 border-b border-border">
+        <header className="border-b border-white/10 p-5 pb-3">
           <div className="flex items-center gap-3 pr-8">
-            <span className="font-mondwest text-display text-base tracking-wider">
+            <span className="text-base font-semibold">
               {labelText}
             </span>
-            <Badge tone={enabled ? "success" : "outline"} className="text-xs">
+            <Badge
+              tone={enabled ? "success" : "outline"}
+              className={cn(
+                "rounded-xl border-white/10 text-xs",
+                enabled && "bg-[#32D74B]/15 text-[#32D74B]",
+              )}
+            >
               {enabled ? "Active" : "Inactive"}
             </Badge>
           </div>
@@ -283,8 +289,8 @@ export function ToolsetConfigDrawer({ toolset, profile, onClose, onChanged }: Pr
                 <div
                   key={provider.name}
                   className={cn(
-                    "border border-border p-3",
-                    isActive && "border-emerald-500/60 bg-emerald-500/5",
+                    "rounded-[20px] border border-white/10 bg-card/70 p-3",
+                    isActive && "border-[#32D74B]/50 bg-[#32D74B]/10",
                   )}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -293,18 +299,21 @@ export function ToolsetConfigDrawer({ toolset, profile, onClose, onChanged }: Pr
                         {provider.name}
                       </span>
                       {provider.badge && (
-                        <Badge tone="secondary" className="text-xs">
+                        <Badge tone="secondary" className="rounded-xl border-white/10 text-xs">
                           {provider.badge}
                         </Badge>
                       )}
                       {provider.requires_nous_auth && (
-                        <Badge tone="outline" className="text-xs">
+                        <Badge tone="outline" className="rounded-xl border-white/10 text-xs">
                           Nous Portal
                         </Badge>
                       )}
                     </div>
                     {isActive ? (
-                      <Badge tone="success" className="text-xs shrink-0">
+                      <Badge
+                        tone="success"
+                        className="shrink-0 rounded-xl border-white/10 bg-[#32D74B]/15 text-xs text-[#32D74B]"
+                      >
                         <Check className="h-3 w-3 mr-0.5" /> Selected
                       </Badge>
                     ) : (
@@ -341,7 +350,10 @@ export function ToolsetConfigDrawer({ toolset, profile, onClose, onChanged }: Pr
                               {ev.key}
                             </Label>
                             {isSet[ev.key] && (
-                              <Badge tone="success" className="text-xs">
+                              <Badge
+                                tone="success"
+                                className="rounded-xl border-white/10 bg-[#32D74B]/15 text-xs text-[#32D74B]"
+                              >
                                 Saved
                               </Badge>
                             )}
@@ -349,7 +361,7 @@ export function ToolsetConfigDrawer({ toolset, profile, onClose, onChanged }: Pr
                           <Input
                             id={`env-${ev.key}`}
                             type="password"
-                            className="h-8 rounded-none text-xs font-mono"
+                            className="h-8 rounded-xl text-xs font-mono"
                             placeholder={
                               isSet[ev.key]
                                 ? "•••••••• (saved — leave blank to keep)"
@@ -391,7 +403,7 @@ export function ToolsetConfigDrawer({ toolset, profile, onClose, onChanged }: Pr
 
                   {/* Post-setup install hook */}
                   {provider.post_setup && (
-                    <div className="mt-3 border-t border-border pt-3">
+                    <div className="mt-3 border-t border-white/10 pt-3">
                       <p className="text-xs text-muted-foreground mb-1.5">
                         This backend needs a one-time install
                         {" "}
@@ -433,8 +445,8 @@ export function ToolsetConfigDrawer({ toolset, profile, onClose, onChanged }: Pr
 
           {/* Post-setup live log */}
           {(postSetupRunning || postSetupLog.length > 0) && (
-            <div className="border border-border">
-              <div className="flex items-center gap-2 px-3 py-1.5 border-b border-border bg-muted/30">
+            <div className="rounded-[20px] border border-white/10 bg-card/70">
+              <div className="flex items-center gap-2 rounded-t-[20px] border-b border-white/10 bg-muted/40 px-3 py-1.5">
                 <Terminal className="h-3.5 w-3.5 text-muted-foreground" />
                 <span className="text-xs font-mono text-muted-foreground">
                   post-setup: {postSetupKey}

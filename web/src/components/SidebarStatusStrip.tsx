@@ -10,7 +10,7 @@ export function SidebarStatusStrip({ status }: SidebarStatusStripProps) {
   if (status === null) {
     return (
       <div className="px-5 py-1.5" aria-hidden>
-        <div className="h-2 w-[80%] max-w-full animate-pulse rounded-sm bg-midground/10" />
+        <div className="h-2 w-[80%] max-w-full animate-pulse rounded-xl bg-muted/40" />
       </div>
     );
   }
@@ -27,11 +27,11 @@ export function SidebarStatusStrip({ status }: SidebarStatusStripProps) {
         "px-5 pb-2 pt-0.5",
         "text-text-secondary",
         "transition-colors hover:text-midground",
-        "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-midground/40",
+        "focus-visible:rounded-xl focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#0A84FF]/40",
         "focus-visible:ring-inset",
       )}
     >
-      <div className="flex flex-col gap-1 font-mondwest text-xs leading-snug tracking-[0.08em]">
+      <div className="flex flex-col gap-1 text-xs leading-snug">
         <p className="break-words">
           <span className="text-text-tertiary">{gatewayStatusLabel}</span>{" "}
           <span className={cn("font-medium", gw.tone)}>{gw.label}</span>
@@ -54,16 +54,16 @@ export function gatewayLine(
 ): { label: string; tone: string } {
   const g = t.app.gatewayStrip;
   const byState: Record<string, { label: string; tone: string }> = {
-    running: { label: g.running, tone: "text-success" },
-    starting: { label: g.starting, tone: "text-warning" },
-    startup_failed: { label: g.failed, tone: "text-destructive" },
+    running: { label: g.running, tone: "text-[#32D74B]" },
+    starting: { label: g.starting, tone: "text-[#FF9F0A]" },
+    startup_failed: { label: g.failed, tone: "text-[#FF453A]" },
     stopped: { label: g.stopped, tone: "text-muted-foreground" },
   };
   if (status.gateway_state && byState[status.gateway_state]) {
     return byState[status.gateway_state];
   }
   return status.gateway_running
-    ? { label: g.running, tone: "text-success" }
+    ? { label: g.running, tone: "text-[#32D74B]" }
     : { label: g.off, tone: "text-muted-foreground" };
 }
 

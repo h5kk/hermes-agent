@@ -288,13 +288,13 @@ export function ModelPickerDialog(props: Props) {
   // Toast.tsx for the same pattern.
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-background/85 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-background/70 backdrop-blur-sm p-4"
       onClick={(e) => e.target === e.currentTarget && onClose()}
       role="dialog"
       aria-modal="true"
       aria-labelledby="model-picker-title"
     >
-      <div className={cn(themedBody, "relative w-full max-w-3xl max-h-[80vh] border border-border bg-card shadow-2xl flex flex-col")}>
+      <div className={cn(themedBody, "relative flex max-h-[80vh] w-full max-w-3xl flex-col overflow-hidden rounded-[20px] border border-white/10 bg-card/85 shadow-2xl backdrop-blur-xl")}>
         <Button
           ghost
           size="icon"
@@ -305,10 +305,10 @@ export function ModelPickerDialog(props: Props) {
           <X />
         </Button>
 
-        <header className="p-5 pb-3 border-b border-border">
+        <header className="border-b border-white/10 p-5 pb-3">
           <h2
             id="model-picker-title"
-            className="font-mondwest text-display text-base tracking-wider"
+            className="[font-family:var(--theme-font-sans)] text-base font-semibold tracking-normal"
           >
             {title}
           </h2>
@@ -318,7 +318,7 @@ export function ModelPickerDialog(props: Props) {
           </p>
         </header>
 
-        <div className="px-5 pt-3 pb-2 border-b border-border">
+        <div className="border-b border-white/10 px-5 pt-3 pb-2">
           <div className="relative">
             <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
             <Input
@@ -331,7 +331,7 @@ export function ModelPickerDialog(props: Props) {
           </div>
         </div>
 
-        <div className="flex-1 min-h-0 grid grid-cols-[200px_1fr] overflow-hidden">
+        <div className="flex-1 min-h-0 grid grid-cols-1 overflow-hidden sm:grid-cols-[200px_1fr]">
           <ProviderColumn
             loading={loading}
             error={error}
@@ -365,7 +365,7 @@ export function ModelPickerDialog(props: Props) {
           />
         </div>
 
-        <footer className="border-t border-border p-3 flex items-center justify-between gap-3 flex-wrap">
+        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 p-3">
           {alwaysGlobal ? (
             <span className="text-xs text-muted-foreground">
               Saves to config.yaml — applies to new sessions.
@@ -381,7 +381,7 @@ export function ModelPickerDialog(props: Props) {
               />
 
               <Label
-                className="font-mondwest normal-case tracking-normal text-xs text-muted-foreground cursor-pointer"
+                className="cursor-pointer text-xs text-muted-foreground tracking-normal"
                 htmlFor="model-picker-persist-global"
               >
                 Persist globally (otherwise this session only)
@@ -442,14 +442,14 @@ function ProviderColumn({
   onSelect(slug: string): void;
 }) {
   return (
-    <div className="border-r border-border overflow-y-auto">
+    <div className="max-h-48 overflow-y-auto border-b border-white/10 sm:max-h-none sm:border-b-0 sm:border-r">
       {loading && (
         <div className="flex items-center gap-2 p-4 text-xs text-muted-foreground">
           <Spinner className="text-xs" /> loading…
         </div>
       )}
 
-      {error && <div className="p-4 text-xs text-destructive">{error}</div>}
+      {error && <div className="p-4 text-xs text-[#FF453A]">{error}</div>}
 
       {!loading && !error && providers.length === 0 && (
         <div className="p-4 text-xs text-muted-foreground italic">
@@ -468,8 +468,8 @@ function ProviderColumn({
             key={p.slug}
             active={active}
             onClick={() => onSelect(p.slug)}
-            className={`items-start text-xs border-l-2 ${
-              active ? "border-l-primary" : "border-l-transparent"
+            className={`items-start border-l-2 text-xs ${
+              active ? "border-l-[#0A84FF] bg-muted/40" : "border-l-transparent"
             }`}
           >
             <div className="flex-1 min-w-0">
@@ -477,7 +477,7 @@ function ProviderColumn({
                 <span className="font-medium truncate">{p.name}</span>
                 {p.is_current && <CurrentTag />}
               </div>
-              <div className="text-xs text-text-secondary font-mono truncate">
+              <div className="truncate font-mono text-xs text-text-secondary">
                 {p.slug} · {p.total_models ?? p.models?.length ?? 0} models
               </div>
             </div>
@@ -524,7 +524,7 @@ function ModelColumn({
   return (
     <div className="overflow-y-auto">
       {provider.warning && (
-        <div className="p-3 text-xs text-destructive border-b border-border">
+        <div className="border-b border-white/10 p-3 text-xs text-[#FF453A]">
           {provider.warning}
         </div>
       )}
@@ -547,10 +547,10 @@ function ModelColumn({
               active={active}
               onClick={() => onSelect(m)}
               onDoubleClick={() => onConfirm(m)}
-              className="px-3 py-1.5 text-xs font-mono"
+              className="px-3 py-1.5 font-mono text-xs"
             >
               <Check
-                className={`h-3 w-3 shrink-0 ${active ? "text-primary" : "text-transparent"}`}
+                className={`h-3 w-3 shrink-0 ${active ? "text-[#0A84FF]" : "text-transparent"}`}
               />
               <span className="flex-1 truncate">
                 <HighlightedText text={m} positions={positions} />
@@ -566,7 +566,7 @@ function ModelColumn({
 
 function CurrentTag() {
   return (
-    <span className="text-display text-xs tracking-wider text-primary shrink-0">
+    <span className="shrink-0 rounded-xl border border-white/10 bg-muted/50 px-1.5 py-0.5 text-xs font-medium tracking-normal text-[#0A84FF]">
       current
     </span>
   );
@@ -596,7 +596,7 @@ function HighlightedText({
         hit.has(i) ? (
           <mark
             key={i}
-            className="bg-transparent text-primary font-semibold underline underline-offset-2"
+            className="bg-transparent font-semibold text-[#0A84FF] underline underline-offset-2"
           >
             {ch}
           </mark>

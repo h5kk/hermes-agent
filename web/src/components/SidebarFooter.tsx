@@ -15,7 +15,7 @@ export function SidebarFooter({ status }: SidebarFooterProps) {
       )}
     >
       <Typography
-        className="font-mono-ui text-xs tabular-nums tracking-[0.08em] text-text-tertiary lowercase"
+        className="font-mono text-xs tabular-nums text-text-tertiary lowercase"
       >
         {status?.version != null ? `v${status.version}` : "—"}
       </Typography>
@@ -25,9 +25,9 @@ export function SidebarFooter({ status }: SidebarFooterProps) {
         target="_blank"
         rel="noopener noreferrer"
         className={cn(
-          "font-mondwest text-display text-xs tracking-[0.12em] text-midground",
+          "text-xs font-medium text-midground",
           "transition-opacity hover:opacity-90",
-          "focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-midground/40",
+          "focus-visible:rounded-xl focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#0A84FF]/40",
         )}
         style={{ mixBlendMode: "plus-lighter" }}
       >

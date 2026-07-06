@@ -299,7 +299,426 @@ export const defaultLargeTheme: DashboardTheme = {
   },
 };
 
+/**
+ * visionOS — translucent "liquid glass" cards floating over a depth
+ * wallpaper, ported from `Nezz/homeassistant-visionos-theme`.
+ *
+ * Design language (themes/visionos.yaml):
+ *   - Glass surfaces: rgba fills + `backdrop-filter: blur(20px)`, 0 border,
+ *     20px radius, signature inset-highlight + soft drop shadow.
+ *   - Full-bleed fixed wallpaper (night.jpg), panels translucent over it.
+ *   - Apple system colors (systemBlue #0A84FF interactive, system palette).
+ *   - SF Pro typography → `-apple-system` first, self-hosted Inter fallback.
+ *
+ * Implementation note: most of the look is driven from this preset's
+ * `colorOverrides` (translucent shadcn surface tokens) + `customCSS` (glass
+ * blur, wallpaper, iOS-card sidebar). customCSS is injected only while this
+ * theme is active and removed on switch, so it's fully self-contained and
+ * survives `hermes update` as long as this preset file does. Component-level
+ * rebuilds (handled separately) cover what CSS can't reach.
+ */
+const GLASS_SHADOW =
+  "0.5px 0.5px 1px 0px rgba(255,255,255,0.40) inset, " +
+  "-0.5px -0.5px 1px 0px rgba(255,255,255,0.10) inset, " +
+  "0px 1px 2px 0px rgba(0,0,0,0.10), 0px 8px 24px -8px rgba(0,0,0,0.45)";
+
+const VISIONOS_SANS =
+  '-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", ' +
+  '"Inter", system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+const VISIONOS_MONO =
+  '"SF Mono", ui-monospace, "JetBrains Mono", "Cascadia Code", Menlo, Consolas, monospace';
+
+const VISIONOS_CSS = `
+/* ===== visionOS theme — liquid glass over a depth wallpaper ===== */
+
+/* 0. Crisp SF-style text rendering + Inter feature set. */
+html, body, button, input, textarea, select, [class*="font-mondwest"], [class*="font-display"] {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: "cv01","cv02","cv03","cv04","cv11","ss01","ss03";
+}
+/* 0b. De-Hermes ALL display text. The DS declares its display fonts as CSS
+   VARS — --font-mondwest:'Mondwest', --font-rules-compressed:'Rules Compressed',
+   --font-rules-expanded:'Rules Expanded', --font-sans:'Collapse' — and the
+   text-display / mondwest / rules utilities resolve to them. Override the
+   variables at the root so every heading/chip/label renders SF/Inter. */
+:root, [data-layout-variant], [data-radix-popper-content-wrapper],
+[role="dialog"], [role="listbox"], [role="menu"] {
+  --font-mondwest: ${JSON.stringify(VISIONOS_SANS).slice(1, -1)} !important;
+  --font-rules-compressed: ${JSON.stringify(VISIONOS_SANS).slice(1, -1)} !important;
+  --font-rules-expanded: ${JSON.stringify(VISIONOS_SANS).slice(1, -1)} !important;
+  --font-sans: ${JSON.stringify(VISIONOS_SANS).slice(1, -1)} !important;
+}
+[class*="font-mondwest"], [class*="font-display"], [class*="text-display"],
+[class*="font-courier"], [class*="font-rules"], [class*="font-collapse"] {
+  font-family: ${JSON.stringify(VISIONOS_SANS).slice(1, -1)} !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+[data-layout-variant] [class*="tracking-"] {
+  letter-spacing: 0 !important;
+}
+
+/* 1. Full-bleed wallpaper at the very back; panels are translucent over it. */
+html {
+  background:
+    var(--theme-asset-bg, url("/visionos/night.jpg")) center / cover no-repeat fixed,
+    #191816 !important;
+}
+/* The app shell is hardcoded bg-black; clear it so the wallpaper shows. A
+   darkening scrim over the wallpaper lifts text contrast (readability) —
+   kept strong so bright (daytime) wallpapers don't wash out content. */
+[data-layout-variant] { background-color: rgba(8,8,11,0.68) !important; }
+/* Extra dimming behind the scrolling main content (right of the rail). */
+main, [data-layout-variant] > div { background-color: transparent; }
+
+/* 2. Neutralise the legacy <Backdrop/> layers (they assume blend-mode
+   compositing over a flat canvas; over a real photo they'd distort it). */
+.pointer-events-none.fixed.inset-0.z-\\[1\\],
+.pointer-events-none.fixed.inset-0.z-\\[2\\] { display: none !important; }
+
+/* 3. Liquid-glass surfaces — darker, more opaque glass for readability. */
+[data-slot="card"],
+.bg-card, .bg-popover, .bg-secondary, .bg-muted, .bg-accent,
+[class*="bg-card/"], [class*="bg-background/"], [class*="bg-background-base/"],
+[class*="bg-muted/"], [class*="bg-secondary/"], [class*="bg-popover/"],
+[role="dialog"], [role="menu"], [role="listbox"], [data-radix-popper-content-wrapper] > * {
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+}
+[data-slot="card"], .bg-card, [role="dialog"] > .bg-card, [role="dialog"]:not(.fixed) {
+  box-shadow: ${JSON.stringify(GLASS_SHADOW).slice(1, -1)};
+  border-color: rgba(255,255,255,0.12) !important;
+  border-radius: 20px;
+}
+[role="dialog"].fixed {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+/* 4. Sidebar → translucent rail with iOS "cards" per row, colored icons,
+   and clean SF text (drop the Hermes display font + uppercase). */
+#app-sidebar {
+  background: rgba(22,22,27,0.82) !important;
+  backdrop-filter: blur(28px) saturate(150%);
+  -webkit-backdrop-filter: blur(28px) saturate(150%);
+  border-right: 1px solid rgba(255,255,255,0.06) !important;
+}
+#app-sidebar [class*="font-mondwest"],
+#app-sidebar [class*="font-display"],
+#app-sidebar nav a,
+#app-sidebar a {
+  font-family: ${JSON.stringify(VISIONOS_SANS).slice(1, -1)} !important;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  font-weight: 510 !important;
+}
+/* Each nav row becomes a rounded translucent card. */
+#app-sidebar nav a {
+  margin: 2px 8px !important;
+  padding: 9px 12px !important;
+  border-radius: 14px !important;
+  transition: background-color 160ms ease, box-shadow 160ms ease;
+}
+#app-sidebar nav a:hover { background: rgba(255,255,255,0.10) !important; }
+#app-sidebar nav a.active,
+#app-sidebar nav a[aria-current="page"] {
+  background: rgba(255,255,255,0.16) !important;
+  box-shadow: ${JSON.stringify(GLASS_SHADOW).slice(1, -1)};
+}
+#app-sidebar nav a > span.absolute { display: none !important; }
+#app-sidebar [class*="border-t"] { border-top-color: rgba(255,255,255,0.06) !important; }
+
+/* iOS-style colored icons — cycle the Apple system palette per nav row. */
+#app-sidebar nav li:nth-child(10n+1) a svg { color: #0A84FF !important; }
+#app-sidebar nav li:nth-child(10n+2) a svg { color: #32D74B !important; }
+#app-sidebar nav li:nth-child(10n+3) a svg { color: #FF9F0A !important; }
+#app-sidebar nav li:nth-child(10n+4) a svg { color: #FF375F !important; }
+#app-sidebar nav li:nth-child(10n+5) a svg { color: #BF5AF2 !important; }
+#app-sidebar nav li:nth-child(10n+6) a svg { color: #6AC4DC !important; }
+#app-sidebar nav li:nth-child(10n+7) a svg { color: #FF453A !important; }
+#app-sidebar nav li:nth-child(10n+8) a svg { color: #5E5CE6 !important; }
+#app-sidebar nav li:nth-child(10n+9) a svg { color: #FFD60A !important; }
+#app-sidebar nav li:nth-child(10n)   a svg { color: #5AC8F5 !important; }
+
+/* 6. Inputs / buttons — glass, rounded, systemBlue focus ring. */
+input, textarea, select, [data-slot="input"] {
+  background: rgba(255,255,255,0.08) !important;
+  border-color: rgba(255,255,255,0.14) !important;
+  border-radius: 12px !important;
+}
+textarea, select, pre, code, iframe, details, fieldset,
+[class*="border"][class*="bg-background"],
+[class*="border"][class*="bg-muted"],
+[class*="border"][class*="bg-secondary"] {
+  border-radius: 12px !important;
+}
+pre, code, kbd, samp {
+  overflow-wrap: anywhere;
+}
+pre {
+  background: rgba(255,255,255,0.07) !important;
+  border-color: rgba(255,255,255,0.12) !important;
+}
+:focus-visible { outline-color: #0A84FF !important; }
+
+/* 6b. GLOBAL corner-rounding — kill hard square/rectangle edges so every
+   surface matches visionOS. Pills (rounded-full) and grouped-edge inputs
+   are left alone. */
+[class*="rounded-none"] { border-radius: 12px !important; }
+.fixed.inset-0[class*="rounded-none"] { border-radius: 0 !important; }
+button:not([class*="rounded-full"]):not([class*="rounded-l-"]):not([class*="rounded-r-"]) {
+  border-radius: 12px !important;
+}
+[role="tablist"] { border-radius: 14px !important; overflow: hidden; }
+[role="tab"] { border-radius: 10px !important; }
+/* Stat chips / pills / bordered mini-boxes in dashboards (e.g. cli:25). */
+[class*="border"][class*="px-"][class*="py-"]:not([class*="rounded-full"]) {
+  border-radius: 10px;
+}
+/* Cards/sections that ship with no radius get the card radius. */
+[data-slot="card"], .bg-card, section[class*="border"] { border-radius: 20px; }
+
+/* 6c. Dense data surfaces remain usable at narrow widths. */
+table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+th, td {
+  vertical-align: middle;
+}
+[data-layout-variant] main {
+  min-width: 0;
+}
+[data-layout-variant] main img,
+[data-layout-variant] main svg,
+[data-layout-variant] main canvas,
+[data-layout-variant] main iframe {
+  max-width: 100%;
+}
+@media (max-width: 767px) {
+  [role="dialog"].fixed {
+    padding: 0.75rem !important;
+  }
+  [role="dialog"] > .bg-card,
+  [role="dialog"] > [class*="bg-card"] {
+    max-width: calc(100dvw - 1.5rem) !important;
+    max-height: calc(100dvh - 1.5rem) !important;
+  }
+  [data-layout-variant] main {
+    scrollbar-gutter: auto;
+  }
+  [data-layout-variant] header[role="banner"] {
+    max-width: 100dvw;
+  }
+}
+
+/* 7. Tame scrollbars to the translucent aesthetic. */
+* { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.25) transparent; }
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.22); border-radius: 8px; }
+*::-webkit-scrollbar-track { background: transparent; }
+
+/* 8. Optional light appearance. Dark remains the default; these overrides
+   only activate when the visionOS mode toggle sets the root mode attribute. */
+:root[data-vos-mode="light"] {
+  /* !important required on every var here: ThemeProvider.applyTheme()
+     sets --background/--midground/--foreground as inline styles on :root
+     (see layerVars() in context.tsx), which always beat a stylesheet rule
+     of any specificity unless it's !important. Without this, light mode
+     silently kept the dark-mode --midground (near-white #f5f5f7) as body
+     text color via .text-midground, reading as white-on-white/illegible
+     text against this theme's light background. */
+  --theme-asset-bg: url("/visionos/day.jpg") !important;
+  --background: rgba(245,245,250,1) !important;
+  --background-base: #f5f5fa !important;
+  --midground: rgba(0,0,0,0.90) !important;
+  --midground-base: #000000 !important;
+  --text-primary: rgba(0,0,0,0.90) !important;
+  --text-secondary: rgba(0,0,0,0.60) !important;
+  --text-tertiary: rgba(0,0,0,0.44) !important;
+  --text-display: rgba(0,0,0,0.90) !important;
+  --color-foreground: rgba(0,0,0,0.90) !important;
+  --color-card: rgba(255,255,255,0.70) !important;
+  --color-card-foreground: rgba(0,0,0,0.90) !important;
+  --color-popover: rgba(255,255,255,0.86) !important;
+  --color-popover-foreground: rgba(0,0,0,0.90) !important;
+  --color-secondary: rgba(255,255,255,0.56) !important;
+  --color-secondary-foreground: rgba(0,0,0,0.90) !important;
+  --color-muted: rgba(255,255,255,0.48) !important;
+  --color-muted-foreground: rgba(0,0,0,0.60) !important;
+  --color-accent: rgba(255,255,255,0.62) !important;
+  --color-accent-foreground: rgba(0,0,0,0.90) !important;
+  --color-border: rgba(0,0,0,0.12) !important;
+  --color-input: rgba(0,0,0,0.12) !important;
+}
+:root[data-vos-mode="light"] [data-layout-variant] { background-color: rgba(245,245,250,0.55) !important; }
+:root[data-vos-mode="light"] [role="banner"] { background: rgba(255,255,255,0.52) !important; }
+:root[data-vos-mode="light"] #app-sidebar {
+  background: rgba(255,255,255,0.68) !important;
+  border-right-color: rgba(0,0,0,0.08) !important;
+}
+:root[data-vos-mode="light"] [data-slot="card"],
+:root[data-vos-mode="light"] .bg-card,
+:root[data-vos-mode="light"] [role="dialog"] {
+  border-color: rgba(0,0,0,0.10) !important;
+}
+:root[data-vos-mode="light"] #app-sidebar nav a:hover { background: rgba(0,0,0,0.06) !important; }
+:root[data-vos-mode="light"] #app-sidebar nav a.active,
+:root[data-vos-mode="light"] #app-sidebar nav a[aria-current="page"] { background: rgba(255,255,255,0.74) !important; }
+:root[data-vos-mode="light"] #app-sidebar [class*="border-t"] { border-top-color: rgba(0,0,0,0.08) !important; }
+:root[data-vos-mode="light"] input,
+:root[data-vos-mode="light"] textarea,
+:root[data-vos-mode="light"] select,
+:root[data-vos-mode="light"] [data-slot="input"] {
+  background: rgba(255,255,255,0.62) !important;
+  border-color: rgba(0,0,0,0.14) !important;
+}
+:root[data-vos-mode="light"] * { scrollbar-color: rgba(0,0,0,0.24) transparent; }
+:root[data-vos-mode="light"] *::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.22); }
+
+@media (prefers-color-scheme: light) {
+  :root[data-vos-mode="auto"] {
+    --theme-asset-bg: url("/visionos/day.jpg") !important;
+    --background: rgba(245,245,250,1) !important;
+    --background-base: #f5f5fa !important;
+    --midground: rgba(0,0,0,0.90) !important;
+    --midground-base: #000000 !important;
+    --text-primary: rgba(0,0,0,0.90) !important;
+    --text-secondary: rgba(0,0,0,0.60) !important;
+    --text-tertiary: rgba(0,0,0,0.44) !important;
+    --text-display: rgba(0,0,0,0.90) !important;
+    --color-foreground: rgba(0,0,0,0.90) !important;
+    --color-card: rgba(255,255,255,0.70) !important;
+    --color-card-foreground: rgba(0,0,0,0.90) !important;
+    --color-popover: rgba(255,255,255,0.86) !important;
+    --color-popover-foreground: rgba(0,0,0,0.90) !important;
+    --color-secondary: rgba(255,255,255,0.56) !important;
+    --color-secondary-foreground: rgba(0,0,0,0.90) !important;
+    --color-muted: rgba(255,255,255,0.48) !important;
+    --color-muted-foreground: rgba(0,0,0,0.60) !important;
+    --color-accent: rgba(255,255,255,0.62) !important;
+    --color-accent-foreground: rgba(0,0,0,0.90) !important;
+    --color-border: rgba(0,0,0,0.12) !important;
+    --color-input: rgba(0,0,0,0.12) !important;
+  }
+  :root[data-vos-mode="auto"] [data-layout-variant] { background-color: rgba(245,245,250,0.55) !important; }
+  :root[data-vos-mode="auto"] [role="banner"] { background: rgba(255,255,255,0.52) !important; }
+  :root[data-vos-mode="auto"] #app-sidebar {
+    background: rgba(255,255,255,0.68) !important;
+    border-right-color: rgba(0,0,0,0.08) !important;
+  }
+  :root[data-vos-mode="auto"] [data-slot="card"],
+  :root[data-vos-mode="auto"] .bg-card,
+  :root[data-vos-mode="auto"] [role="dialog"] {
+    border-color: rgba(0,0,0,0.10) !important;
+  }
+  :root[data-vos-mode="auto"] #app-sidebar nav a:hover { background: rgba(0,0,0,0.06) !important; }
+  :root[data-vos-mode="auto"] #app-sidebar nav a.active,
+  :root[data-vos-mode="auto"] #app-sidebar nav a[aria-current="page"] { background: rgba(255,255,255,0.74) !important; }
+  :root[data-vos-mode="auto"] #app-sidebar [class*="border-t"] { border-top-color: rgba(0,0,0,0.08) !important; }
+  :root[data-vos-mode="auto"] input,
+  :root[data-vos-mode="auto"] textarea,
+  :root[data-vos-mode="auto"] select,
+  :root[data-vos-mode="auto"] [data-slot="input"] {
+    background: rgba(255,255,255,0.62) !important;
+    border-color: rgba(0,0,0,0.14) !important;
+  }
+  :root[data-vos-mode="auto"] * { scrollbar-color: rgba(0,0,0,0.24) transparent; }
+  :root[data-vos-mode="auto"] *::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.22); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #app-sidebar nav a { transition: none; }
+}
+`;
+
+export const visionosTheme: DashboardTheme = {
+  name: "visionos",
+  label: "visionOS",
+  description:
+    "Translucent liquid-glass cards over a depth wallpaper — Apple visionOS",
+  palette: {
+    background: { hex: "#191816", alpha: 1 }, // rgb(25,24,22)
+    midground: { hex: "#f5f5f7", alpha: 1 }, // Apple near-white text/icons
+    foreground: { hex: "#ffffff", alpha: 0 }, // alpha 0 → no FG inversion (dark)
+    warmGlow: "rgba(120, 140, 180, 0.08)", // subtle cool vignette
+    noiseOpacity: 0, // clean glass, no grain
+  },
+  typography: {
+    fontSans: VISIONOS_SANS,
+    fontMono: VISIONOS_MONO,
+    fontDisplay: VISIONOS_SANS,
+    baseSize: "15px",
+    lineHeight: "1.5",
+    letterSpacing: "0",
+  },
+  layout: {
+    radius: "1.25rem", // 20px visionOS card radius
+    density: "comfortable",
+  },
+  assets: {
+    bg: "/visionos/night.jpg",
+  },
+  terminalBackground: "#0a0a0c",
+  colorOverrides: {
+    // Darker, more opaque glass for readability (blur added via customCSS).
+    card: "rgba(28,28,32,0.82)",
+    cardForeground: "#f5f5f7",
+    popover: "rgba(22,22,26,0.95)",
+    popoverForeground: "#f5f5f7",
+    secondary: "rgba(255,255,255,0.14)",
+    secondaryForeground: "#f5f5f7",
+    muted: "rgba(44,44,50,0.7)",
+    mutedForeground: "rgba(235,235,245,0.75)",
+    accent: "rgba(255,255,255,0.18)",
+    accentForeground: "#ffffff",
+    primary: "#0A84FF", // systemBlue
+    primaryForeground: "#ffffff",
+    destructive: "#FF453A",
+    destructiveForeground: "#ffffff",
+    success: "#32D74B",
+    warning: "#FF9F0A",
+    border: "rgba(255,255,255,0.12)",
+    input: "rgba(255,255,255,0.10)",
+    ring: "#0A84FF",
+  },
+  componentStyles: {
+    // Default filler texture off — we paint a real wallpaper on <html>.
+    backdrop: { fillerOpacity: "0" },
+    sidebar: { background: "rgba(20,20,24,0.45)" },
+    card: { boxShadow: GLASS_SHADOW },
+  },
+  customCSS: VISIONOS_CSS,
+  // Picker swatch: deep glass → systemBlue → cool light.
+  swatchColors: ["#1c1c20", "#0A84FF", "#8aa0c8"],
+};
+
+/**
+ * visionOS (Large) — identical glass look, but bigger root font, looser
+ * line-height, `spacious` density, and larger radii so every rem-based
+ * size (nav rows, buttons, cards, spacing) scales up. For readability /
+ * touch / big-screen use.
+ */
+export const visionosLargeTheme: DashboardTheme = {
+  ...visionosTheme,
+  name: "visionos-large",
+  label: "visionOS (Large)",
+  description: "visionOS glass with bigger fonts, buttons, and roomier spacing",
+  typography: {
+    ...visionosTheme.typography,
+    baseSize: "18px",
+    lineHeight: "1.6",
+  },
+  layout: {
+    radius: "1.5rem", // 24px
+    density: "spacious",
+  },
+};
+
 export const BUILTIN_THEMES: Record<string, DashboardTheme> = {
+  visionos: visionosTheme,
+  "visionos-large": visionosLargeTheme,
   default: defaultTheme,
   "default-large": defaultLargeTheme,
   "nous-blue": nousBlueTheme,

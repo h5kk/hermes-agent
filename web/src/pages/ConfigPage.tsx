@@ -361,7 +361,7 @@ export default function ConfigPage() {
   if (!config || !schema) {
     return (
       <div className="flex items-center justify-center py-24">
-        <Spinner className="text-2xl text-primary" />
+        <Spinner className="text-2xl text-[#0A84FF]" />
       </div>
     );
   }
@@ -394,18 +394,18 @@ export default function ConfigPage() {
                 category={cat}
                 className="h-4 w-4 text-muted-foreground"
               />
-              <span className="font-mondwest text-display text-xs font-semibold tracking-wider text-muted-foreground">
+              <span className="text-xs font-semibold text-muted-foreground">
                 {prettyCategoryName(cat)}
               </span>
-              <div className="flex-1 border-t border-border" />
+              <div className="flex-1 border-t border-white/10" />
             </div>
           )}
           {showSection && (
             <div className="flex items-center gap-2 pt-4 pb-2 first:pt-0">
-              <span className="font-mondwest text-display text-xs font-semibold tracking-wider text-muted-foreground">
+              <span className="text-xs font-semibold text-muted-foreground">
                 {section.replace(/_/g, " ")}
               </span>
-              <div className="flex-1 border-t border-border" />
+              <div className="flex-1 border-t border-white/10" />
             </div>
           )}
           <div className="py-1">
@@ -429,7 +429,7 @@ export default function ConfigPage() {
       <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div className="flex min-w-0 items-center gap-2 sm:flex-1">
           <Settings2 className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <code className="min-w-0 flex-1 break-words text-xs text-muted-foreground bg-muted/50 px-2 py-0.5">
+          <code className="min-w-0 flex-1 break-words rounded-xl border border-white/10 bg-muted/50 px-2 py-0.5 text-xs text-muted-foreground">
             {configPath ?? t.config.configPath}
           </code>
         </div>
@@ -495,7 +495,6 @@ export default function ConfigPage() {
           {yamlMode ? (
             <Button
               size="sm"
-              className="uppercase"
               onClick={handleYamlSave}
               disabled={yamlSaving}
             >
@@ -504,7 +503,6 @@ export default function ConfigPage() {
           ) : (
             <Button
               size="sm"
-              className="uppercase"
               onClick={handleSave}
               disabled={saving}
             >
@@ -515,7 +513,7 @@ export default function ConfigPage() {
       </div>
 
       {yamlMode ? (
-        <Card>
+        <Card className="rounded-[20px] bg-card/60 border border-white/10 backdrop-blur-xl">
           <CardHeader className="py-3 px-4">
             <CardTitle className="text-sm flex items-center gap-2">
               <FileText className="h-4 w-4" />
@@ -525,11 +523,11 @@ export default function ConfigPage() {
           <CardContent className="p-0">
             {yamlLoading ? (
               <div className="flex items-center justify-center py-12">
-                <Spinner className="text-xl text-primary" />
+                <Spinner className="text-xl text-[#0A84FF]" />
               </div>
             ) : (
               <textarea
-                className="flex min-h-[600px] w-full bg-transparent px-4 py-3 text-sm font-mono leading-relaxed placeholder:text-muted-foreground focus-visible:outline-none border-t border-border"
+                className="flex min-h-[600px] w-full bg-transparent px-4 py-3 text-sm font-mono leading-relaxed placeholder:text-muted-foreground focus-visible:outline-none border-t border-white/10"
                 value={yamlText}
                 onChange={(e) => setYamlText(e.target.value)}
                 spellCheck={false}
@@ -541,19 +539,19 @@ export default function ConfigPage() {
         <div className="flex flex-col sm:flex-row gap-4">
           <aside aria-label={t.config.filters} className="sm:w-56 sm:shrink-0">
             <div className="sm:sticky sm:top-4">
-              <div className="flex flex-col border border-border bg-muted/20">
-                <div className="hidden sm:flex items-center gap-2 px-3 py-2 border-b border-border">
+              <div className="flex flex-col rounded-[20px] border border-white/10 bg-card/60 backdrop-blur-xl">
+                <div className="hidden sm:flex items-center gap-2 px-3 py-2 border-b border-white/10">
                   <Filter className="h-3 w-3 text-text-tertiary" />
-                  <span className="font-mondwest text-display text-xs tracking-[0.12em] text-text-secondary">
+                  <span className="text-xs font-medium text-text-secondary">
                     {t.config.filters}
                   </span>
                 </div>
 
-                <div className="hidden sm:block px-3 pt-2 pb-1 font-mondwest text-display text-xs tracking-[0.12em] text-text-tertiary">
+                <div className="hidden sm:block px-3 pt-2 pb-1 text-xs font-medium text-text-tertiary">
                   {t.config.sections}
                 </div>
 
-                <div className="flex sm:flex-col gap-1 sm:gap-px p-2 sm:pt-1 overflow-x-auto sm:overflow-x-visible scrollbar-none sm:max-h-[calc(100vh-260px)] sm:overflow-y-auto">
+                <div className="flex sm:flex-col gap-1 sm:gap-px p-2 pb-2 sm:pt-1 overflow-x-auto sm:overflow-x-visible scrollbar-none sm:max-h-[calc(100vh-260px)] sm:overflow-y-auto">
                   {categories.map((cat) => {
                     const isActive = !isSearching && activeCategory === cat;
 
@@ -565,7 +563,7 @@ export default function ConfigPage() {
                           setSearchQuery("");
                           setActiveCategory(cat);
                         }}
-                        className="rounded-none whitespace-nowrap px-2 py-1 text-xs"
+                        className="rounded-xl whitespace-nowrap px-2 py-1 text-xs"
                       >
                         <CategoryIcon
                           category={cat}
@@ -593,7 +591,7 @@ export default function ConfigPage() {
 
           <div className="flex-1 min-w-0">
             {isSearching ? (
-              <Card>
+              <Card className="rounded-[20px] bg-card/60 border border-white/10 backdrop-blur-xl">
                 <CardHeader className="py-3 px-4">
                   <div className="flex items-center justify-between">
                     <CardTitle className="text-sm flex items-center gap-2">
@@ -621,7 +619,7 @@ export default function ConfigPage() {
               </Card>
             ) : (
               /* Active category */
-              <Card>
+              <Card className="rounded-[20px] bg-card/60 border border-white/10 backdrop-blur-xl">
                 <CardHeader className="py-3 px-4">
                   <div className="flex items-center justify-between">
                     <CardTitle className="text-sm flex items-center gap-2">

@@ -54,11 +54,17 @@ export function PageHeaderProvider({
         <header
           className={cn(
             "z-1 w-full shrink-0",
-            "box-border border-b border-current/20",
-            "bg-background-base/40 backdrop-blur-sm",
+            "box-border border-b",
             // Mobile stacks title + toolbar — fixed h-14 clips content; desktop stays one row.
             "min-h-0 overflow-x-hidden overflow-y-visible py-3 sm:h-14 sm:min-h-[3.5rem] sm:overflow-hidden sm:py-0",
           )}
+          style={{
+            background: "rgba(0,0,0,0.32)",
+            backdropFilter: "blur(40px) saturate(180%) brightness(0.50)",
+            WebkitBackdropFilter: "blur(40px) saturate(180%) brightness(0.50)",
+            borderColor: "rgba(255,255,255,0.08)",
+            boxShadow: "0 1px 0 rgba(255,255,255,0.06)",
+          }}
           role="banner"
         >
           <div
@@ -81,14 +87,14 @@ export function PageHeaderProvider({
             >
               <h1
                 className={cn(
-                  "font-expanded min-w-0 text-sm font-bold tracking-[0.08em] text-midground",
+                  "font-expanded min-w-0 text-sm font-bold tracking-[0.08em]",
                   afterTitle && isEnvRoute
                     ? "max-w-full sm:min-w-0 sm:shrink sm:truncate"
                     : afterTitle
                       ? "shrink truncate"
                       : "truncate",
                 )}
-                style={{ mixBlendMode: "plus-lighter" }}
+                style={{ color: "rgba(255,255,255,0.96)", letterSpacing: "-0.025em" }}
               >
                 {displayTitle}
               </h1>

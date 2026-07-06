@@ -91,6 +91,7 @@ import math
 import os
 import re
 import shutil
+import socket
 import sys
 import threading
 import time
@@ -560,6 +561,49 @@ def _resolve_stdio_command(command: str, env: dict) -> tuple[str, dict]:
         resolved_env = _prepend_path(resolved_env, command_dir)
 
     return resolved_command, resolved_env
+
+
+def _extract_mcp_remote_local_url(command: str, args: list) -> Optional[str]:
+    """Return the local URL targeted by an ``mcp-remote`` stdio wrapper.
+
+    ``mcp-remote`` is often configured as ``npx -y mcp-remote http://127.0.0.1:PORT/mcp``.
+    If that local service is not listening, spawning npx on Windows can flash a
+    console window and then fail after the wrapper starts. Detect the shape
+    before process creation so we can skip cleanly.
+    """
+    argv = [str(command or ""), *(str(a) for a in (args or []))]
+    if not any(part == "mcp-remote" or part.endswith("mcp-remote") for part in argv):
+        return None
+    for part in argv:
+        parsed = urlparse(part)
+        if parsed.scheme in {"http", "https"} and parsed.hostname in {
+            "127.0.0.1",
+            "localhost",
+            "::1",
+        }:
+            return part
+    return None
+
+
+def _local_url_port_is_open(url: str, timeout: float = 0.25) -> bool:
+    """Fast TCP precheck for local MCP bridge URLs."""
+    parsed = urlparse(url)
+    host = parsed.hostname
+    if not host:
+        return True
+    if parsed.port is not None:
+        port = parsed.port
+    elif parsed.scheme == "https":
+        port = 443
+    elif parsed.scheme == "http":
+        port = 80
+    else:
+        return True
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            return True
+    except OSError:
+        return False
 
 
 # ---------------------------------------------------------------------------
@@ -1812,6 +1856,14 @@ class MCPServerTask:
         if not command:
             raise ValueError(
                 f"MCP server '{self.name}' has no 'command' in config"
+            )
+
+        local_mcp_remote_url = _extract_mcp_remote_local_url(command, args)
+        if local_mcp_remote_url and not _local_url_port_is_open(local_mcp_remote_url):
+            raise ConnectionError(
+                f"MCP server '{self.name}' skipped: local mcp-remote target "
+                f"{local_mcp_remote_url} is not listening. Start that local MCP "
+                "service or disable this server in config.yaml."
             )
 
         safe_env = _build_safe_env(user_env)

@@ -950,7 +950,19 @@ class DiscordAdapter(BasePlatformAdapter):
             # bot from coming online at all, so avoid requesting members intent
             # unless it is actually necessary.
             intents = Intents.default()
-            intents.message_content = True
+            # Message Content is a PRIVILEGED intent. If it is not enabled in the
+            # Discord Developer Portal, requesting it makes the WHOLE bot fail to
+            # come online with PrivilegedIntentsRequired (it does not degrade — it
+            # blocks). With require_mention=true the bot still receives message
+            # content for @mentions and DMs WITHOUT this intent, so default it OFF
+            # to keep Discord online, and allow force-enabling via env once the
+            # portal toggle is on. To restore full free-form/history-backfill text:
+            #   1) https://discord.com/developers/applications -> your app -> Bot ->
+            #      Privileged Gateway Intents -> enable "Message Content Intent"
+            #   2) set DISCORD_MESSAGE_CONTENT_INTENT=1 in the gateway environment
+            intents.message_content = os.environ.get(
+                "DISCORD_MESSAGE_CONTENT_INTENT", "0"
+            ).strip().lower() in ("1", "true", "yes", "on")
             intents.dm_messages = True
             intents.guild_messages = True
             intents.members = (

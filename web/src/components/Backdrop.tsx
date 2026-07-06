@@ -90,7 +90,7 @@ export function Backdrop() {
           background:
             "radial-gradient(ellipse at 0% 0%, transparent 60%, var(--warm-glow) 100%)",
           mixBlendMode: "lighten",
-          opacity: 0.22,
+          opacity: 0.1,
         }}
       />
 

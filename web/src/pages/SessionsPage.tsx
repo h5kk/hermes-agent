@@ -12,7 +12,6 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Database,
   MessageSquare,
   Search,
   Trash2,
@@ -40,15 +39,12 @@ import type {
 } from "@/lib/api";
 import { timeAgo } from "@/lib/utils";
 import { Markdown } from "@/components/Markdown";
-import { PlatformsCard } from "@/components/PlatformsCard";
 import { Toast } from "@nous-research/ui/ui/components/toast";
 import { Button } from "@nous-research/ui/ui/components/button";
 import { Checkbox } from "@nous-research/ui/ui/components/checkbox";
 import { ListItem } from "@nous-research/ui/ui/components/list-item";
-import { Segmented } from "@nous-research/ui/ui/components/segmented";
 import { Spinner } from "@nous-research/ui/ui/components/spinner";
 import { Badge } from "@nous-research/ui/ui/components/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@nous-research/ui/ui/components/card";
 import { DeleteConfirmDialog } from "@/components/DeleteConfirmDialog";
 import { useConfirmDelete } from "@nous-research/ui/hooks/use-confirm-delete";
 import { Input } from "@nous-research/ui/ui/components/input";
@@ -69,12 +65,12 @@ import { isDashboardEmbeddedChatEnabled } from "@/lib/dashboard-flags";
 
 const SOURCE_CONFIG: Record<string, { icon: typeof Terminal; color: string }> =
   {
-    cli: { icon: Terminal, color: "text-primary" },
+    cli: { icon: Terminal, color: "text-[#0A84FF]" },
     telegram: { icon: MessageCircle, color: "text-[oklch(0.65_0.15_250)]" },
     discord: { icon: Hash, color: "text-[oklch(0.65_0.15_280)]" },
     slack: { icon: MessageSquare, color: "text-[oklch(0.7_0.15_155)]" },
-    whatsapp: { icon: Globe, color: "text-success" },
-    cron: { icon: Clock, color: "text-warning" },
+    whatsapp: { icon: Globe, color: "text-[#32D74B]" },
+    cron: { icon: Clock, color: "text-[#FF9F0A]" },
   };
 
 /** Render an FTS5 snippet with highlighted matches.
@@ -90,7 +86,7 @@ function SnippetHighlight({ snippet }: { snippet: string }) {
       parts.push(snippet.slice(last, match.index));
     }
     parts.push(
-      <mark key={i++} className="bg-warning/30 text-warning px-0.5">
+      <mark key={i++} className="rounded bg-[#FF9F0A]/25 px-0.5 text-[#FF9F0A]">
         {match[1]}
       </mark>,
     );
@@ -100,7 +96,7 @@ function SnippetHighlight({ snippet }: { snippet: string }) {
     parts.push(snippet.slice(last));
   }
   return (
-    <p className="font-mondwest normal-case mt-0.5 min-w-0 max-w-full truncate text-xs text-text-secondary">
+    <p className="mt-0.5 min-w-0 max-w-full truncate text-xs text-text-secondary">
       {parts}
     </p>
   );
@@ -122,25 +118,25 @@ function ToolCallBlock({
   }
 
   return (
-    <div className="mt-2 border border-warning/20 bg-warning/5">
+    <div className="mt-2 rounded-xl border border-[#FF9F0A]/20 bg-[#FF9F0A]/10">
       <ListItem
         onClick={() => setOpen(!open)}
         aria-label={`${open ? t.common.collapse : t.common.expand} tool call ${toolCall.function.name}`}
         aria-expanded={open}
-        className="px-3 py-2 text-xs text-warning hover:bg-warning/10 hover:text-warning"
+        className="px-3 py-2 text-xs text-[#FF9F0A] hover:bg-[#FF9F0A]/10 hover:text-[#FF9F0A]"
       >
         {open ? (
           <ChevronDown className="h-3 w-3" />
         ) : (
           <ChevronRight className="h-3 w-3" />
         )}
-        <span className="font-mono-ui font-medium">
+        <span className="font-mono font-medium">
           {toolCall.function.name}
         </span>
-        <span className="text-warning/50 ml-auto">{toolCall.id}</span>
+        <span className="ml-auto text-[#FF9F0A]/60">{toolCall.id}</span>
       </ListItem>
       {open && (
-        <pre className="border-t border-warning/20 px-3 py-2 text-xs text-warning/80 overflow-x-auto whitespace-pre-wrap font-mono">
+        <pre className="overflow-x-auto whitespace-pre-wrap border-t border-[#FF9F0A]/20 px-3 py-2 font-mono text-xs text-[#FF9F0A]/80">
           {args}
         </pre>
       )}
@@ -216,13 +212,13 @@ function MessageBubble({
     { bg: string; text: string; label: string }
   > = {
     user: {
-      bg: "bg-primary/10",
-      text: "text-primary",
+      bg: "bg-[#0A84FF]/10",
+      text: "text-[#0A84FF]",
       label: t.sessions.roles.user,
     },
     assistant: {
-      bg: "bg-success/10",
-      text: "text-success",
+      bg: "bg-[#32D74B]/10",
+      text: "text-[#32D74B]",
       label: t.sessions.roles.assistant,
     },
     system: {
@@ -231,8 +227,8 @@ function MessageBubble({
       label: t.sessions.roles.system,
     },
     tool: {
-      bg: "bg-warning/10",
-      text: "text-warning",
+      bg: "bg-[#FF9F0A]/10",
+      text: "text-[#FF9F0A]",
       label: t.sessions.roles.tool,
     },
     // Compaction handoffs render as faded system-style metadata with a
@@ -304,7 +300,7 @@ function MessageBubble({
 
   return (
     <div
-      className={`${style.bg} p-3 ${isHit ? "ring-1 ring-warning/40" : ""}`}
+      className={`${style.bg} rounded-[20px] border border-white/10 p-3 ${isHit ? "ring-1 ring-[#FF9F0A]/40" : ""}`}
       data-search-hit={isHit || undefined}
     >
       <div className="flex items-center gap-2 mb-1">
@@ -437,7 +433,7 @@ function SessionRow({
         <Button
           ghost
           size="icon"
-          className="text-muted-foreground hover:text-success"
+          className="text-muted-foreground hover:text-[#32D74B]"
           aria-label={t.sessions.resumeInChat}
           title={t.sessions.resumeInChat}
           onClick={(e) => {
@@ -501,11 +497,22 @@ function SessionRow({
   // selection state is unambiguous even when scrolling past the bulk-action
   // bar at the top. Beat the is_active styling — explicit user selection
   // takes priority over "this session is live".
-  const containerClasses = isSelected
-    ? "border-primary/40 bg-primary/[0.06]"
+  // Keep rows opaque so the history list stays legible on mobile and does not
+  // inherit visual noise from the dashboard wallpaper/glass layers.
+  const containerStyle = isSelected
+    ? {
+        background: `linear-gradient(to bottom, rgb(14, 63, 112) 0%, rgb(12, 42, 76) 100%)`,
+        boxShadow: `inset 0 2px 0 rgba(140,210,255,0.90), inset 0 0 0 0.5px rgba(10,132,255,0.55), 0 4px 20px rgba(10,132,255,0.22)`,
+      }
     : session.is_active
-      ? "border-success/30 bg-success/[0.03]"
-      : "border-border";
+      ? {
+          background: `linear-gradient(to bottom, rgb(21, 74, 35) 0%, rgb(17, 49, 27) 100%)`,
+          boxShadow: `inset 0 2px 0 rgba(140,255,160,0.90), inset 0 0 0 0.5px rgba(50,215,75,0.45), 0 4px 16px rgba(50,215,75,0.18)`,
+        }
+      : {
+          background: `rgb(28, 25, 43)`,
+          boxShadow: `inset 0 0 0 0.5px rgba(255,255,255,0.16), inset 0 1px 0 rgba(255,255,255,0.22)`,
+        };
 
   // Clicking the checkbox must NOT toggle row expansion; selection and
   // expansion are independent gestures. We bind ``onClick`` directly on
@@ -522,25 +529,33 @@ function SessionRow({
 
   return (
     <div
-      className={`max-w-full min-w-0 overflow-hidden border transition-colors ${containerClasses}`}
+      className="max-w-full min-w-0 overflow-hidden rounded-[20px] transition-colors"
+      style={containerStyle}
     >
       <div
-        className="flex cursor-pointer items-start gap-3 p-3 transition-colors hover:bg-secondary/30"
+        className="flex cursor-pointer items-center gap-3.5 px-4 py-3.5 transition-colors hover:bg-white/5"
         onClick={onToggle}
       >
-        <span className="flex shrink-0 items-center pt-0.5">
+        {/* Selection checkbox */}
+        <span className="flex shrink-0 items-center">
           <Checkbox
             checked={isSelected}
             onClick={handleSelectClick}
             aria-label={t.sessions.selectSession}
           />
         </span>
-        <div className={`shrink-0 pt-0.5 ${sourceInfo.color}`}>
-          <SourceIcon className="h-4 w-4" />
+
+        {/* Source icon — slightly larger for iOS list-item visual weight */}
+        <div className={`shrink-0 ${sourceInfo.color}`}>
+          <SourceIcon className="h-5 w-5" />
         </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
-            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+
+        {/* Main content column */}
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+
+            {/* Title + status block */}
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
               <div className="flex min-w-0 items-center gap-2">
                 {renaming ? (
                   <div
@@ -562,7 +577,7 @@ function SessionRow({
                     <Button
                       ghost
                       size="icon"
-                      className="text-muted-foreground hover:text-success"
+                      className="text-muted-foreground hover:text-[#32D74B]"
                       aria-label="Save title"
                       title="Save title"
                       disabled={renameSaving}
@@ -588,7 +603,14 @@ function SessionRow({
                   </div>
                 ) : (
                   <span
-                    className={`font-mondwest normal-case min-w-0 flex-1 truncate text-sm ${hasTitle ? "font-medium" : "text-muted-foreground italic"}`}
+                    className={`min-w-0 flex-1 truncate ${!hasTitle ? "italic" : ""}`}
+                    style={{
+                      fontSize: "15px",
+                      fontWeight: hasTitle ? 580 : 400,
+                      letterSpacing: "-0.022em",
+                      lineHeight: "1.25",
+                      color: hasTitle ? "rgba(255,255,255,0.97)" : "rgba(180,168,240,0.55)",
+                    }}
                   >
                     {hasTitle
                       ? session.title
@@ -597,32 +619,50 @@ function SessionRow({
                         : t.sessions.untitledSession}
                   </span>
                 )}
+
+                {/* Live indicator: glowing dot + text badge */}
                 {session.is_active && (
-                  <Badge tone="success" className="shrink-0 text-xs">
-                    <span className="mr-1 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-current" />
-                    {t.common.live}
-                  </Badge>
+                  <span className="flex shrink-0 items-center gap-1.5">
+                    <span
+                      className="inline-block animate-pulse rounded-full"
+                      style={{
+                        width: "7px",
+                        height: "7px",
+                        background: "#32D74B",
+                        boxShadow: "0 0 0 2px rgba(50,215,75,0.25), 0 0 8px rgba(50,215,75,0.65)",
+                      }}
+                    />
+                    <span style={{ fontSize: "12px", fontWeight: 500, color: "#32D74B", letterSpacing: "0" }}>
+                      {t.common.live}
+                    </span>
+                  </span>
                 )}
               </div>
-              <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
+
+              {/* Metadata row: model · msgs · tools · time */}
+              <div
+                className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5"
+                style={{ fontSize: "12px", color: "rgba(178,166,238,0.58)", lineHeight: "1.4" }}
+              >
                 <span className="max-w-[min(100%,12rem)] truncate sm:max-w-[180px]">
                   {(session.model ?? t.common.unknown).split("/").pop()}
                 </span>
-                <span className="text-border">&#183;</span>
+                <span style={{ color: "rgba(178,166,238,0.28)" }}>·</span>
                 <span className="shrink-0">
                   {session.message_count} {t.common.msgs}
                 </span>
                 {session.tool_call_count > 0 && (
                   <>
-                    <span className="text-border">&#183;</span>
+                    <span style={{ color: "rgba(178,166,238,0.28)" }}>·</span>
                     <span className="shrink-0">
                       {session.tool_call_count} {t.common.tools}
                     </span>
                   </>
                 )}
-                <span className="text-border">&#183;</span>
+                <span style={{ color: "rgba(178,166,238,0.28)" }}>·</span>
                 <span className="shrink-0">{timeAgo(session.last_active)}</span>
               </div>
+
               {snippet && <SnippetHighlight snippet={snippet} />}
             </div>
 
@@ -638,7 +678,10 @@ function SessionRow({
       </div>
 
       {isExpanded && (
-        <div className="min-w-0 border-t border-border bg-background/50 p-4">
+        <div
+          className="min-w-0 border-t p-4"
+          style={{ borderColor: "rgba(255,255,255,0.10)", background: "rgb(17, 15, 27)" }}
+        >
           {loading && (
             <div className="flex items-center justify-center py-8">
               <Spinner className="text-xl text-primary" />
@@ -762,6 +805,7 @@ export default function SessionsPage() {
   const { setAfterTitle, setEnd } = usePageHeader();
   const { activeAction, actionStatus, dismissLog } = useSystemActions();
   const resumeInChatEnabled = isDashboardEmbeddedChatEnabled();
+  const navigate = useNavigate();
 
   const refreshEmptyCount = useCallback(() => {
     api
@@ -781,14 +825,40 @@ export default function SessionsPage() {
       return;
     }
     setAfterTitle(
-      <Badge tone="secondary" className="text-xs tabular-nums">
-        {total}
-      </Badge>,
+      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <Badge tone="secondary" className="text-xs tabular-nums">{total}</Badge>
+        {/* View switcher in header — keeps main content a clean glass bento grid */}
+        <div style={{
+          display: "inline-flex", alignItems: "center",
+          padding: "2px", gap: "1px", borderRadius: "0.75rem",
+          background: "rgba(255,255,255,0.06)",
+          boxShadow: "inset 0 0 0 0.5px rgba(255,255,255,0.40), inset 0 1px 0 rgba(255,255,255,0.55)",
+        }}>
+          {(["overview", "list"] as SessionsView[]).map((v) => (
+            <button
+              key={v}
+              onClick={() => setView(v)}
+              style={{
+                padding: "3px 12px", borderRadius: "0.5rem",
+                fontSize: "12px", fontWeight: view === v ? 600 : 500,
+                letterSpacing: "-0.015em",
+                fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif",
+                color: view === v ? "rgba(255,255,255,0.97)" : "rgba(210,200,255,0.55)",
+                background: view === v ? "rgba(255,255,255,0.22)" : "transparent",
+                boxShadow: view === v ? "inset 0 1px 0 rgba(255,255,255,0.80), 0 2px 6px rgba(0,0,0,0.22)" : "none",
+                border: "none", cursor: "pointer", outline: "none",
+                whiteSpace: "nowrap" as const,
+                textTransform: "capitalize" as const,
+              }}
+            >
+              {v === "overview" ? "Overview" : "History"}
+            </button>
+          ))}
+        </div>
+      </div>
     );
-    return () => {
-      setAfterTitle(null);
-    };
-  }, [loading, setAfterTitle, total]);
+    return () => { setAfterTitle(null); };
+  }, [loading, setAfterTitle, total, view, setView]);
 
   useEffect(() => {
     setEnd(
@@ -1202,7 +1272,7 @@ export default function SessionsPage() {
     : [];
   const recentSessions = overviewSessions
     .filter((s) => !s.is_active)
-    .slice(0, 5);
+    .slice(0, 8);
 
   const isSearching = Boolean(search.trim());
   const showOverviewTab =
@@ -1246,7 +1316,7 @@ export default function SessionsPage() {
   }
 
   return (
-    <div className="flex min-w-0 w-full max-w-full flex-col gap-4">
+    <div className="flex min-w-0 w-full max-w-full flex-col gap-4" style={{ padding: "1.5rem 1.5rem 2rem" }}>
       <PluginSlot name="sessions:top" />
       <Toast toast={toast} />
 
@@ -1345,55 +1415,70 @@ export default function SessionsPage() {
       </Dialog>
 
       {stats && (
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border border-border bg-background-base/40 px-4 py-3">
-          <div className="flex flex-col">
-            <span className="text-lg font-semibold tabular-nums leading-none">
-              {stats.total}
-            </span>
-            <span className="text-xs text-muted-foreground">Total</span>
-          </div>
-          <div className="flex flex-col">
-            <span className="text-lg font-semibold tabular-nums leading-none text-success">
-              {stats.active_store}
-            </span>
-            <span className="text-xs text-muted-foreground">Active in store</span>
-          </div>
-          <div className="flex flex-col">
-            <span className="text-lg font-semibold tabular-nums leading-none">
-              {stats.archived}
-            </span>
-            <span className="text-xs text-muted-foreground">Archived</span>
-          </div>
-          <div className="flex flex-col">
-            <span className="text-lg font-semibold tabular-nums leading-none">
-              {stats.messages}
-            </span>
-            <span className="text-xs text-muted-foreground">Messages</span>
-          </div>
-          {Object.keys(stats.by_source).length > 0 && (
-            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-              {Object.entries(stats.by_source).map(([src, count]) => (
-                <Badge key={src} tone="outline" className="text-xs">
-                  {src}: {count}
-                </Badge>
-              ))}
+        /* Stats panel — matches glass-test.html reference Formula A exactly:
+           hero number on left, border-left divider, 3 secondary stats at 38px */
+        <div style={{
+          position: "relative", overflow: "hidden",
+          borderRadius: "2rem",
+          background: "linear-gradient(155deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.02) 52%, rgba(255,255,255,0.10) 100%)",
+          backdropFilter: "blur(50px) saturate(220%) brightness(1.28)",
+          WebkitBackdropFilter: "blur(50px) saturate(220%) brightness(1.28)",
+          boxShadow: "inset 0 1.5px 0 rgba(255,255,255,1), inset 0 0 0 0.75px rgba(255,255,255,0.35), 0 32px 72px rgba(0,0,0,0.65), 0 8px 24px rgba(0,0,0,0.38)",
+          padding: "32px 36px",
+          display: "flex", alignItems: "center", gap: 32,
+        }}>
+          <div aria-hidden style={{ position: "absolute", inset: 0, background: "linear-gradient(155deg, rgba(255,255,255,0.22) 0%, transparent 48%)", pointerEvents: "none" }} />
+          {/* Hero stat — big number like reference */}
+          <div style={{ position: "relative" }}>
+            <div style={{ fontSize: 80, fontWeight: 800, letterSpacing: "-0.06em", lineHeight: 0.88, color: "rgba(255,255,255,0.97)", fontVariantNumeric: "tabular-nums", fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', system-ui, sans-serif" }}>
+              {stats.total.toLocaleString()}
             </div>
-          )}
+            <div style={{ fontSize: 14, fontWeight: 500, color: "rgba(210,205,255,0.65)", marginTop: 10, letterSpacing: "-0.015em", fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif" }}>
+              Total Sessions
+            </div>
+          </div>
+          {/* Secondary stats — border-left matches reference CSS exactly */}
+          <div style={{ position: "relative", display: "flex", gap: 32, paddingLeft: 32, borderLeft: "1px solid rgba(255,255,255,0.15)" }}>
+            <div>
+              <div style={{ fontSize: 38, fontWeight: 700, letterSpacing: "-0.05em", lineHeight: 1, color: "#32D74B", fontVariantNumeric: "tabular-nums", fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', system-ui, sans-serif" }}>
+                {stats.active_store.toLocaleString()}
+              </div>
+              <div style={{ fontSize: 12, color: "rgba(200,195,255,0.55)", marginTop: 5, letterSpacing: "-0.01em", fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif" }}>
+                Active
+              </div>
+            </div>
+            <div>
+              <div style={{ fontSize: 38, fontWeight: 700, letterSpacing: "-0.05em", lineHeight: 1, color: "rgba(255,255,255,0.90)", fontVariantNumeric: "tabular-nums", fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', system-ui, sans-serif" }}>
+                {Math.max(0, stats.total - stats.active_store).toLocaleString()}
+              </div>
+              <div style={{ fontSize: 12, color: "rgba(200,195,255,0.55)", marginTop: 5, letterSpacing: "-0.01em", fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif" }}>
+                Inactive
+              </div>
+            </div>
+            <div>
+              <div style={{ fontSize: 38, fontWeight: 700, letterSpacing: "-0.05em", lineHeight: 1, color: "rgba(255,255,255,0.90)", fontVariantNumeric: "tabular-nums", fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', system-ui, sans-serif" }}>
+                {stats.messages.toLocaleString()}
+              </div>
+              <div style={{ fontSize: 12, color: "rgba(200,195,255,0.55)", marginTop: 5, letterSpacing: "-0.01em", fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif" }}>
+                Messages
+              </div>
+            </div>
+          </div>
         </div>
       )}
 
       {alerts.length > 0 && (
-        <div className="border border-destructive/30 bg-destructive/[0.06] p-4">
+        <div className="rounded-[20px] border border-[#FF453A]/30 bg-[#FF453A]/10 p-4">
           <div className="flex items-start gap-3">
-            <AlertTriangle className="h-5 w-5 text-destructive shrink-0 mt-0.5" />
+            <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5 text-[#FF453A]" />
             <div className="flex flex-col gap-2 min-w-0">
               {alerts.map((alert, i) => (
                 <div key={i}>
-                  <p className="text-sm font-medium text-destructive">
+                  <p className="text-sm font-medium text-[#FF453A]">
                     {alert.message}
                   </p>
                   {alert.detail && (
-                    <p className="text-xs text-destructive/70 mt-0.5">
+                    <p className="mt-0.5 text-xs text-[#FF453A]/70">
                       {alert.detail}
                     </p>
                   )}
@@ -1405,20 +1490,28 @@ export default function SessionsPage() {
       )}
 
       {activeAction && (
-        <div className="border border-border bg-background-base/50">
-          <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
+        <div
+          className="overflow-hidden rounded-[28px]"
+          style={{
+            background: "rgba(255,255,255,0.05)",
+            backdropFilter: "blur(40px)",
+            WebkitBackdropFilter: "blur(40px)",
+            boxShadow: "inset 0 0 0 0.5px rgba(255,255,255,0.55), inset 0 1px 0 rgba(255,255,255,0.70), inset 0 -1px 0 rgba(0,0,0,0.12), 0 24px 48px rgba(0,0,0,0.50), 0 6px 16px rgba(0,0,0,0.28)",
+          }}
+        >
+          <div className="flex items-center justify-between gap-2 border-b border-white/10 px-3 py-2">
             <div className="flex items-center gap-2 min-w-0">
               {actionStatus?.running ? (
-                <Spinner className="shrink-0 text-[0.875rem] text-warning" />
+                <Spinner className="shrink-0 text-[0.875rem] text-[#FF9F0A]" />
               ) : actionStatus?.exit_code === 0 ? (
-                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-success" />
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#32D74B]" />
               ) : actionStatus !== null ? (
-                <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-destructive" />
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#FF453A]" />
               ) : (
                 <Spinner className="shrink-0 text-[0.875rem] text-muted-foreground" />
               )}
 
-              <span className="text-xs font-mondwest tracking-[0.12em] truncate">
+              <span className="truncate text-xs font-medium">
                 {activeAction === "restart"
                   ? t.status.restartGateway
                   : t.status.updateHermes}
@@ -1459,7 +1552,7 @@ export default function SessionsPage() {
 
           <pre
             ref={logScrollRef}
-            className="max-h-72 overflow-auto px-3 py-2 font-mono-ui text-xs leading-relaxed whitespace-pre-wrap break-all"
+            className="max-h-72 overflow-auto whitespace-pre-wrap break-all px-3 py-2 font-mono text-xs leading-relaxed"
           >
             {actionStatus?.lines && actionStatus.lines.length > 0
               ? actionStatus.lines.join("\n")
@@ -1468,20 +1561,56 @@ export default function SessionsPage() {
         </div>
       )}
 
-      {(showOverviewTab && !isSearching) || showList ? (
+      {showList ? (
         <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:gap-3">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:gap-3">
             {showOverviewTab && !isSearching && (
-              <Segmented
-                className="w-fit shrink-0"
-                size="md"
-                value={view}
-                onChange={switchView}
-                options={[
-                  { value: "overview", label: t.sessions.overview },
-                  { value: "list", label: t.sessions.history },
-                ]}
-              />
+              <div
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  padding: "3px",
+                  gap: "2px",
+                  borderRadius: "0.875rem",
+                  background: "rgba(255,255,255,0.05)",
+                  backdropFilter: "blur(40px)",
+                  WebkitBackdropFilter: "blur(40px)",
+                  boxShadow: "inset 0 0 0 0.5px rgba(255,255,255,0.55), inset 0 1px 0 rgba(255,255,255,0.70), 0 6px 16px rgba(0,0,0,0.35)",
+                  flexShrink: 0,
+                }}
+              >
+                {([
+                  { value: "overview" as const, label: t.sessions.overview },
+                  { value: "list" as const, label: t.sessions.history },
+                ] as { value: SessionsView; label: string }[]).map((opt) => (
+                  <button
+                    key={opt.value}
+                    onClick={() => switchView(opt.value)}
+                    style={{
+                      padding: "5px 14px",
+                      borderRadius: "0.625rem",
+                      fontSize: "13px",
+                      fontWeight: view === opt.value ? 600 : 500,
+                      letterSpacing: "-0.018em",
+                      fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif",
+                      color: view === opt.value ? "rgba(255,255,255,0.97)" : "rgba(210,200,255,0.65)",
+                      background: view === opt.value
+                        ? "rgba(255,255,255,0.28)"
+                        : "transparent",
+                      boxShadow: view === opt.value
+                        ? "inset 0 1.5px 0 rgba(255,255,255,1), inset 0 0 0 0.5px rgba(255,255,255,0.45), 0 3px 10px rgba(0,0,0,0.28)"
+                        : "none",
+                      cursor: "pointer",
+                      border: "none",
+                      outline: "none",
+                      transition: "all 0.18s cubic-bezier(0.32, 0.08, 0.24, 1)",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             )}
 
             {showList && (
@@ -1522,7 +1651,7 @@ export default function SessionsPage() {
                 title={t.sessions.deleteEmpty}
                 prefix={<Eraser />}
               >
-                <span className="font-mondwest normal-case text-xs">
+                <span className="text-xs">
                   {t.sessions.deleteEmpty} ({emptyCount})
                 </span>
               </Button>
@@ -1543,14 +1672,14 @@ export default function SessionsPage() {
 
       {showList && selectedIds.size > 0 && (
         <div
-          className="flex flex-wrap items-center gap-2 border border-primary/30 bg-primary/[0.06] px-3 py-2"
+          className="flex flex-wrap items-center gap-2 rounded-[20px] border border-[#0A84FF]/30 bg-[#0A84FF]/10 px-3 py-2"
           role="region"
           aria-label={t.sessions.selectedCount.replace(
             "{count}",
             String(selectedIds.size),
           )}
         >
-          <span className="font-mondwest normal-case text-xs text-primary tabular-nums">
+          <span className="text-xs text-[#0A84FF] tabular-nums">
             {t.sessions.selectedCount.replace(
               "{count}",
               String(selectedIds.size),
@@ -1564,7 +1693,7 @@ export default function SessionsPage() {
               aria-label={t.sessions.selectAllOnPage}
               title={t.sessions.selectAllOnPage}
             >
-              <span className="font-mondwest normal-case text-xs">
+              <span className="text-xs">
                 {t.sessions.selectAllOnPage}
               </span>
             </Button>
@@ -1576,7 +1705,7 @@ export default function SessionsPage() {
             aria-label={t.sessions.clearSelection}
             title={t.sessions.clearSelection}
           >
-            <span className="font-mondwest normal-case text-xs">
+            <span className="text-xs">
               {t.sessions.clearSelection}
             </span>
           </Button>
@@ -1596,7 +1725,7 @@ export default function SessionsPage() {
             )}
             prefix={<Trash2 />}
           >
-            <span className="font-mondwest normal-case text-xs">
+            <span className="text-xs">
               {t.sessions.deleteSelected.replace(
                 "{count}",
                 String(selectedIds.size),
@@ -1654,59 +1783,107 @@ export default function SessionsPage() {
           </>
         )
       ) : (
-        <div className="flex min-w-0 flex-col gap-4">
+        /* Bento overview — platforms bar + 2-column session tile grid */
+        <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+
+          {/* Platforms bar */}
           {platformEntries.length > 0 && status && (
-            <PlatformsCard platforms={platformEntries} />
+            <div style={{
+              position: "relative", overflow: "hidden",
+              borderRadius: "1rem",
+              background: "linear-gradient(155deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.02) 52%, rgba(255,255,255,0.10) 100%)",
+              backdropFilter: "blur(50px) saturate(220%) brightness(1.28)",
+              WebkitBackdropFilter: "blur(50px) saturate(220%) brightness(1.28)",
+              boxShadow: "inset 0 1.5px 0 rgba(255,255,255,0.90), inset 0 0 0 0.75px rgba(255,255,255,0.28), 0 8px 24px rgba(0,0,0,0.35)",
+              display: "flex", alignItems: "center", gap: 20, padding: "8px 16px",
+            }}>
+              <div aria-hidden style={{ position: "absolute", inset: 0, pointerEvents: "none", background: "linear-gradient(180deg, rgba(255,255,255,0.16) 0%, transparent 40%)" }} />
+              {platformEntries.map(([name, info]) => (
+                <div key={name} style={{ position: "relative", display: "flex", alignItems: "center", gap: 6 }}>
+                  <span style={{
+                    width: 6, height: 6, borderRadius: "50%", flexShrink: 0,
+                    background: info.state === "connected" ? "#34D399" : info.state === "fatal" ? "#F87171" : info.state === "disabled" ? "rgba(200,190,255,0.30)" : "#FBBF24",
+                    boxShadow: info.state === "connected" ? "0 0 0 2px rgba(52,211,153,0.25), 0 0 6px rgba(52,211,153,0.60)" : "none",
+                  }} />
+                  <span style={{ fontSize: 12, fontWeight: 500, color: "rgba(255,255,255,0.68)", textTransform: "capitalize", letterSpacing: "-0.01em", fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif" }}>
+                    {name}
+                  </span>
+                </div>
+              ))}
+            </div>
           )}
 
+          {/* Section label removed — the bento grid is self-evident */}
+
+          {/* Full-width stacked session tiles — one per row, horizontal layout matching reference */}
           {recentSessions.length > 0 && (
-            <Card className="min-w-0 max-w-full overflow-hidden">
-              <CardHeader className="min-w-0">
-                <div className="flex min-w-0 items-center gap-2">
-                  <Clock className="h-5 w-5 shrink-0 text-muted-foreground" />
-                  <CardTitle className="min-w-0 truncate text-base">
-                    {t.status.recentSessions}
-                  </CardTitle>
-                </div>
-              </CardHeader>
-
-              <CardContent className="grid min-w-0 gap-3">
-                {recentSessions.map((s) => (
-                  <div
-                    key={s.id}
-                    className="flex min-w-0 max-w-full flex-col gap-2 border border-border p-3 sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <div className="flex min-w-0 flex-1 flex-col gap-1">
-                      <span className="font-mondwest normal-case min-w-0 truncate text-sm font-medium">
-                        {s.title ?? t.common.untitled}
-                      </span>
-
-                      <span className="min-w-0 break-words text-xs text-muted-foreground">
-                        <span className="font-mono-ui">
-                          {(s.model ?? t.common.unknown).split("/").pop()}
-                        </span>{" "}
-                        · {s.message_count} {t.common.msgs} ·{" "}
-                        {timeAgo(s.last_active)}
-                      </span>
-
-                      {s.preview && (
-                        <p className="font-mondwest normal-case min-w-0 max-w-full text-xs leading-snug text-text-tertiary [overflow-wrap:anywhere]">
-                          {s.preview}
-                        </p>
-                      )}
-                    </div>
-
-                    <Badge
-                      tone="outline"
-                      className="shrink-0 self-start text-xs sm:self-center"
-                    >
-                      <Database className="mr-1 h-3 w-3" />
-                      {s.source ?? "local"}
-                    </Badge>
+            <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+              {recentSessions.slice(0, 4).map((s) => (
+                <button
+                  key={s.id}
+                  onClick={() => navigate(`/chat?resume=${encodeURIComponent(s.id)}`)}
+                  style={{
+                    position: "relative", overflow: "hidden",
+                    borderRadius: "2rem",
+                    background: "linear-gradient(155deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.02) 52%, rgba(255,255,255,0.10) 100%)",
+                    backdropFilter: "blur(50px) saturate(220%) brightness(1.28)",
+                    WebkitBackdropFilter: "blur(50px) saturate(220%) brightness(1.28)",
+                    boxShadow: "inset 0 1.5px 0 rgba(255,255,255,1), inset 0 0 0 0.75px rgba(255,255,255,0.35), 0 24px 56px rgba(0,0,0,0.55), 0 8px 20px rgba(0,0,0,0.30)",
+                    display: "flex", flexDirection: "row", alignItems: "center", gap: 0,
+                    padding: "32px 36px",
+                    cursor: "pointer",
+                    border: "none",
+                    textAlign: "left",
+                    width: "100%",
+                  }}
+                >
+                  <div aria-hidden style={{ position: "absolute", inset: 0, pointerEvents: "none", background: "linear-gradient(155deg, rgba(255,255,255,0.20) 0%, rgba(255,255,255,0.04) 45%, transparent 70%)" }} />
+                  {/* Status dot */}
+                  <div style={{
+                    position: "relative", flexShrink: 0,
+                    width: 10, height: 10, borderRadius: "50%", marginRight: 20, marginTop: 4,
+                    alignSelf: "flex-start",
+                    background: s.is_active ? "#34D399" : "rgba(200,180,255,0.85)",
+                    boxShadow: s.is_active
+                      ? "0 0 0 4px rgba(52,211,153,0.18), 0 0 14px rgba(52,211,153,0.60)"
+                      : "0 0 0 4px rgba(200,180,255,0.14), 0 0 10px rgba(200,180,255,0.45)",
+                  }} />
+                  {/* Title + preview */}
+                  <div style={{ position: "relative", flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 8 }}>
+                    <span style={{
+                      fontSize: 22, fontWeight: 700, letterSpacing: "-0.038em",
+                      color: "rgba(255,255,255,0.97)",
+                      overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+                      fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', system-ui, sans-serif",
+                      lineHeight: 1.18,
+                    }}>
+                      {s.title ?? t.common.untitled}
+                    </span>
+                    <span style={{
+                      fontSize: 13, color: "rgba(210,205,255,0.45)", letterSpacing: "-0.008em",
+                      fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif",
+                      overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+                    }}>
+                      {s.message_count} {t.common.msgs} · {timeAgo(s.last_active)}
+                    </span>
                   </div>
-                ))}
-              </CardContent>
-            </Card>
+                  {/* Message count accent — only show when there are enough messages to be meaningful */}
+                  {s.message_count >= 10 && (
+                    <div style={{ position: "relative", flexShrink: 0, marginLeft: 40, textAlign: "right" }}>
+                      <div style={{ fontSize: 38, fontWeight: 700, letterSpacing: "-0.05em", lineHeight: 1, color: "rgba(255,255,255,0.22)", fontVariantNumeric: "tabular-nums", fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', system-ui, sans-serif" }}>
+                        {s.message_count}
+                      </div>
+                    </div>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {recentSessions.length === 0 && (
+            <div style={{ padding: "48px 20px", textAlign: "center", color: "rgba(255,255,255,0.38)", fontSize: 14, fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif" }}>
+              {t.sessions.noSessions}
+            </div>
           )}
         </div>
       )}

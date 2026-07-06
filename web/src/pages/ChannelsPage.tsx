@@ -37,22 +37,49 @@ import { cn, themedBody } from "@/lib/utils";
 
 // State → badge mapping. The backend emits a small, fixed vocabulary plus
 // whatever the live gateway runtime reports (connected/disconnected/fatal).
-const STATE_BADGE: Record<
-  string,
-  { tone: "success" | "warning" | "destructive" | "secondary" | "outline"; label: string }
-> = {
-  connected: { tone: "success", label: "Connected" },
-  pending_restart: { tone: "warning", label: "Restart to apply" },
-  gateway_stopped: { tone: "warning", label: "Gateway stopped" },
-  startup_failed: { tone: "destructive", label: "Start failed" },
-  disconnected: { tone: "warning", label: "Disconnected" },
-  not_configured: { tone: "outline", label: "Not configured" },
-  disabled: { tone: "secondary", label: "Disabled" },
-  fatal: { tone: "destructive", label: "Error" },
+type StateBadgeInfo = {
+  tone: "secondary" | "outline";
+  label: string;
+  className?: string;
 };
 
-function stateBadge(state: string) {
-  return STATE_BADGE[state] ?? { tone: "outline" as const, label: state };
+const STATE_BADGE: Record<string, StateBadgeInfo> = {
+  connected: {
+    tone: "secondary",
+    label: "Connected",
+    className: "bg-[#32D74B]/10 text-[#32D74B]",
+  },
+  pending_restart: {
+    tone: "secondary",
+    label: "Restart to apply",
+    className: "bg-[#FFD60A]/10 text-[#FFD60A]",
+  },
+  gateway_stopped: {
+    tone: "secondary",
+    label: "Gateway stopped",
+    className: "bg-[#FFD60A]/10 text-[#FFD60A]",
+  },
+  startup_failed: {
+    tone: "secondary",
+    label: "Start failed",
+    className: "bg-[#FF453A]/10 text-[#FF453A]",
+  },
+  disconnected: {
+    tone: "secondary",
+    label: "Disconnected",
+    className: "bg-[#FFD60A]/10 text-[#FFD60A]",
+  },
+  not_configured: { tone: "outline", label: "Not configured" },
+  disabled: { tone: "secondary", label: "Disabled" },
+  fatal: {
+    tone: "secondary",
+    label: "Error",
+    className: "bg-[#FF453A]/10 text-[#FF453A]",
+  },
+};
+
+function stateBadge(state: string): StateBadgeInfo {
+  return STATE_BADGE[state] ?? { tone: "outline", label: state };
 }
 
 const TELEGRAM_USER_ID_RE = /^\d+$/;
@@ -250,7 +277,6 @@ export default function ChannelsPage() {
   useLayoutEffect(() => {
     setEnd(
       <Button
-        className="uppercase"
         size="sm"
         onClick={handleRestart}
         disabled={restarting}
@@ -271,7 +297,7 @@ export default function ChannelsPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-24">
-        <Spinner className="text-2xl text-primary" />
+        <Spinner className="text-2xl text-[#0A84FF]" />
       </div>
     );
   }
@@ -282,17 +308,17 @@ export default function ChannelsPage() {
 
       {/* Restart banner */}
       {restartNeeded && (
-        <Card className="border-warning/50">
+        <Card className="border-[#FF9F0A]/40 bg-card/70">
           <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2 text-sm">
-              <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
+              <AlertTriangle className="h-4 w-4 shrink-0 text-[#FF9F0A]" />
               <span>
                 Changes are saved. Restart the gateway for them to take effect.
               </span>
             </div>
             <Button
               size="sm"
-              className="uppercase shrink-0"
+              className="shrink-0"
               onClick={handleRestart}
               disabled={restarting}
               prefix={restarting ? <Spinner /> : <RotateCw className="h-4 w-4" />}
@@ -304,12 +330,12 @@ export default function ChannelsPage() {
       )}
 
       {!gatewayRunning && !restartNeeded && (
-        <Card className="border-border">
+        <Card className="rounded-[20px] bg-card/60 border border-white/10 backdrop-blur-xl">
           <CardContent className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
             <WifiOff className="h-4 w-4 shrink-0" />
             <span>
               The gateway is not running. Configure channels here, then start the
-              gateway with <code className="font-courier">{gatewayStartCommand}</code>{" "}
+              gateway with <code className="font-mono">{gatewayStartCommand}</code>{" "}
               (or the Restart button above).
             </span>
           </CardContent>
@@ -318,7 +344,7 @@ export default function ChannelsPage() {
 
       <p className="text-xs text-muted-foreground">
         {configured} of {platforms.length} channels configured. Credentials are
-        written to <code className="font-courier">{envPath}</code>; the
+        written to <code className="font-mono">{envPath}</code>; the
         gateway connects each enabled channel on its next restart.
       </p>
 
@@ -335,7 +361,7 @@ export default function ChannelsPage() {
           <div
             className={cn(
               themedBody,
-              "relative w-full max-w-lg border border-border bg-card shadow-2xl flex flex-col max-h-[90vh]",
+              "relative w-full max-w-lg rounded-[20px] border border-white/10 bg-card/90 shadow-2xl backdrop-blur-xl flex flex-col max-h-[90vh]",
             )}
           >
             <Button
@@ -348,10 +374,10 @@ export default function ChannelsPage() {
               <X />
             </Button>
 
-            <header className="p-5 pb-3 border-b border-border">
+            <header className="p-5 pb-3 border-b border-white/10">
               <h2
                 id="channel-config-title"
-                className="font-mondwest text-display text-base tracking-wider"
+                className="text-base font-semibold"
               >
                 Configure {editing.name}
               </h2>
@@ -360,7 +386,7 @@ export default function ChannelsPage() {
                   href={editing.docs_url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-1 inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                  className="mt-1 inline-flex items-center gap-1 text-xs text-[#0A84FF] hover:underline"
                 >
                   Setup guide <ExternalLink className="h-3 w-3" />
                 </a>
@@ -416,7 +442,7 @@ export default function ChannelsPage() {
                     }}
                   />
                   {fieldErrors[field.key] && (
-                    <span className="text-xs text-destructive">
+                    <span className="text-xs text-[#FF453A]">
                       {fieldErrors[field.key]}
                     </span>
                   )}
@@ -428,7 +454,6 @@ export default function ChannelsPage() {
                   Cancel
                 </Button>
                 <Button
-                  className="uppercase"
                   size="sm"
                   onClick={handleSave}
                   disabled={saving}
@@ -454,7 +479,10 @@ export default function ChannelsPage() {
                 ? AlertTriangle
                 : Radio;
           return (
-            <Card key={platform.id} className="border-border">
+            <Card
+              key={platform.id}
+              className="rounded-[20px] bg-card/60 border border-white/10 backdrop-blur-xl"
+            >
               <CardContent className="flex flex-col gap-4 p-4">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-start gap-3 min-w-0">
@@ -462,25 +490,27 @@ export default function ChannelsPage() {
                       className={cn(
                         "h-5 w-5 shrink-0 mt-0.5",
                         platform.state === "connected"
-                          ? "text-success"
+                          ? "text-[#32D74B]"
                           : platform.state === "fatal" ||
                               platform.state === "startup_failed"
-                            ? "text-destructive"
+                            ? "text-[#FF453A]"
                             : "text-muted-foreground",
                       )}
                     />
                     <div className="flex flex-col gap-0.5 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-mondwest normal-case text-sm font-medium">
+                        <span className="text-sm font-medium">
                           {platform.name}
                         </span>
-                        <Badge tone={badge.tone}>{badge.label}</Badge>
+                        <Badge tone={badge.tone} className={badge.className}>
+                          {badge.label}
+                        </Badge>
                       </div>
                       <span className="text-xs text-muted-foreground">
                         {platform.description}
                       </span>
                       {platform.error_message && (
-                        <span className="text-xs text-destructive">
+                        <span className="text-xs text-[#FF453A]">
                           {platform.error_message}
                         </span>
                       )}
@@ -516,7 +546,6 @@ export default function ChannelsPage() {
                     </Button>
                     <Button
                       size="sm"
-                      className="uppercase"
                       onClick={() => openConfig(platform)}
                       prefix={<Settings2 className="h-4 w-4" />}
                     >
@@ -755,11 +784,10 @@ function TelegramOnboardingPanel({
   );
 
   return (
-    <div className="rounded-sm border border-border bg-background/35 p-4">
+    <div className="rounded-[20px] border border-white/10 bg-card/60 p-4 backdrop-blur-xl">
       <div className="flex flex-wrap items-center gap-2">
         <Button
           size="sm"
-          className="uppercase"
           onClick={() => void start()}
           disabled={phase === "starting" || phase === "waiting" || phase === "applying"}
           prefix={phase === "starting" ? <Spinner /> : <QrCode className="h-4 w-4" />}
@@ -774,7 +802,7 @@ function TelegramOnboardingPanel({
       </div>
 
       {error && (
-        <div className="mt-3 border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+        <div className="mt-3 rounded-xl border border-[#FF453A]/40 bg-[#FF453A]/10 px-3 py-2 text-sm text-[#FF453A]">
           {error}
         </div>
       )}
@@ -785,9 +813,9 @@ function TelegramOnboardingPanel({
             {(phase === "ready" || phase === "applying") && (
               <div className="grid gap-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge tone="success">Ready</Badge>
+                  <Badge tone="secondary" className="bg-[#32D74B]/10 text-[#32D74B]">Ready</Badge>
                   {botUsername && (
-                    <span className="font-courier text-sm text-muted-foreground">
+                    <span className="font-mono text-sm text-muted-foreground">
                       @{botUsername}
                     </span>
                   )}
@@ -795,11 +823,11 @@ function TelegramOnboardingPanel({
 
                 <div className="grid gap-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs uppercase tracking-[0.12em] text-muted-foreground">
+                    <span className="text-xs font-medium text-muted-foreground">
                       Allowed users
                     </span>
                     {detectedOwnerId && allowedIds.includes(detectedOwnerId) && (
-                      <Badge tone="success">owner detected</Badge>
+                      <Badge tone="secondary" className="bg-[#32D74B]/10 text-[#32D74B]">owner detected</Badge>
                     )}
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -807,7 +835,7 @@ function TelegramOnboardingPanel({
                       <button
                         key={id}
                         type="button"
-                        className="inline-flex items-center gap-1 border border-border px-2 py-1 font-courier text-xs text-foreground hover:border-destructive/50"
+                        className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-muted/50 px-2 py-1 font-mono text-xs text-foreground hover:border-[#FF453A]/50"
                         onClick={() =>
                           setAllowedIds((ids) =>
                             ids.filter((existing) => existing !== id),
@@ -831,7 +859,7 @@ function TelegramOnboardingPanel({
                     value={newAllowedId}
                     onChange={(event) => setNewAllowedId(event.target.value)}
                     placeholder="Telegram user ID"
-                    className="font-courier"
+                    className="font-mono"
                   />
                   <Button size="sm" outlined onClick={addAllowedId} prefix={<Check />}>
                     Add
@@ -841,7 +869,6 @@ function TelegramOnboardingPanel({
                 <div className="flex flex-wrap gap-2">
                   <Button
                     size="sm"
-                    className="uppercase"
                     onClick={() => void apply()}
                     disabled={phase === "applying"}
                     prefix={phase === "applying" ? <Spinner /> : <Save className="h-4 w-4" />}
@@ -860,20 +887,27 @@ function TelegramOnboardingPanel({
             <img
               src={qrDataUrl}
               alt="Telegram setup QR code"
-              className="h-56 w-56 bg-white p-2"
+              className="h-56 w-56 rounded-xl bg-white p-2"
             />
             <div className="flex flex-wrap items-center justify-center gap-2 text-sm">
-              <Badge tone={expiresIn === "expired" ? "destructive" : "outline"}>
+              <Badge
+                tone={expiresIn === "expired" ? "secondary" : "outline"}
+                className={expiresIn === "expired" ? "bg-[#FF453A]/10 text-[#FF453A]" : undefined}
+              >
                 {expiresIn}
               </Badge>
-              {phase === "waiting" && <Badge tone="warning">waiting</Badge>}
+              {phase === "waiting" && (
+                <Badge tone="secondary" className="bg-[#FFD60A]/10 text-[#FFD60A]">
+                  waiting
+                </Badge>
+              )}
             </div>
             <div className="flex flex-wrap justify-center gap-2">
               <a
                 href={setup.deep_link}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex h-8 items-center gap-1 border border-border px-3 text-xs uppercase text-foreground hover:border-foreground/40"
+                className="inline-flex h-8 items-center gap-1 rounded-xl border border-white/10 bg-muted/40 px-3 text-xs text-foreground hover:border-[#0A84FF]/50 hover:text-[#0A84FF]"
               >
                 <ExternalLink className="h-4 w-4" />
                 Open Telegram

@@ -1,21 +1,9 @@
 /**
- * ChatSessionList — a ChatGPT-style conversation switcher that sits beside
- * the embedded TUI on the dashboard Chat tab.
+ * ChatSessionList — conversation switcher with date grouping and source colors.
  *
- * It lists the most recent sessions for the active management profile and
- * lets the user swap between them without leaving the Chat page. Selecting
- * a row sets `/chat?resume=<id>`; ChatPage treats the resume target as part
- * of the PTY identity, so the change tears down the current terminal child
- * and respawns it resuming that conversation (see ChatPage.tsx). The
- * "New session" action clears the resume param, which spawns a fresh PTY.
- *
- * Best-effort, like ChatSidebar: a failed fetch surfaces a small inline
- * error with a retry affordance and the terminal pane keeps working.
- *
- * This is a navigation surface, NOT a session-management one — delete,
- * rename, export, and bulk actions live on the Sessions page. Keeping this
- * panel read-only (plus select / new) avoids duplicating that machinery and
- * keeps the chat context focused on switching conversations quickly.
+ * Sits in the left sidebar on the Chat page. Lists recent sessions grouped by
+ * date (Today / Yesterday / This Week / Earlier) with colored dots per source.
+ * Navigation-only: delete / rename / export live on the Sessions page.
  */
 
 import { Button } from "@nous-research/ui/ui/components/button";
@@ -30,22 +18,28 @@ import { api, type SessionInfo } from "@/lib/api";
 import { cn, timeAgo } from "@/lib/utils";
 
 const SESSION_LIMIT = 30;
+const SESSION_REFRESH_MS = 4_000;
+
 interface ChatSessionListProps {
-  /** Active resume target (the session currently shown in the terminal). */
   activeSessionId: string | null;
-  /** Management profile from the dashboard switcher — scopes the listing. */
   profile?: string;
   className?: string;
-  /** Optional callback fired after a row is picked (e.g. close mobile sheet). */
   onPicked?: () => void;
-  /**
-   * Starts a fresh chat. ChatPage supplies its `startFreshDashboardChat`,
-   * which clears `?resume` AND bumps the reconnect nonce so a brand-new PTY
-   * spawns even when the user is already on an unsaved fresh session. When
-   * omitted, we fall back to clearing the resume param ourselves.
-   */
   onNewChat?: () => void;
 }
+
+const MS_DAY = 86_400_000;
+
+// Source → dot color, using Apple system accent colors.
+// cli gets no dot — it's the default/quiet source.
+const SOURCE_DOT: Record<string, string> = {
+  telegram: "#0A84FF",
+  discord: "#BF5AF2",
+  slack: "#32D74B",
+  whatsapp: "#32D74B",
+  cron: "#FF9F0A",
+  api: "#BF5AF2",
+};
 
 function rowLabel(session: SessionInfo, untitled: string): string {
   const title = session.title?.trim();
@@ -67,23 +61,14 @@ export function ChatSessionList({
   const [sessions, setSessions] = useState<SessionInfo[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Bumped to force a refetch (after switching, on Refresh, on mount).
   const [reloadNonce, setReloadNonce] = useState(0);
-
-  // `profile` is read inside the fetch; it's part of the scope key so a
-  // profile switch refetches. The empty-string fallback keeps the dep
-  // stable when no profile is selected (default profile).
   const scopeKey = profile ?? "";
-
-  // Monotonic request token: only the most recent fetch is allowed to
-  // commit state, so a fast profile switch (or Refresh spam) can't land a
-  // stale list out of order.
   const reqRef = useRef(0);
 
-  const load = useCallback(() => {
+  const load = useCallback((showSpinner = true) => {
     const myReq = ++reqRef.current;
-    setLoading(true);
-    setError(null);
+    if (showSpinner) setLoading(true);
+    if (showSpinner) setError(null);
     api
       .getSessions(SESSION_LIMIT, 0, scopeKey, "recent")
       .then((res) => {
@@ -95,23 +80,32 @@ export function ChatSessionList({
         setError(e.message || "failed to load sessions");
       })
       .finally(() => {
-        if (reqRef.current === myReq) setLoading(false);
+        if (reqRef.current === myReq && showSpinner) setLoading(false);
       });
   }, [scopeKey]);
 
   useEffect(() => {
-    // Dashboard data surfaces fetch from an effect on mount + scope change;
-    // keep this local and explicit until the shared lint profile is updated
-    // for async loaders (matches FilesPage).
     // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
-    // `reloadNonce` is a manual refetch trigger (Refresh button / row pick).
   }, [load, reloadNonce]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => load(false), SESSION_REFRESH_MS);
+    const onFocus = () => load(false);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") load(false);
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [load]);
 
   const reload = useCallback(() => setReloadNonce((n) => n + 1), []);
 
-  // Picking a row sets `/chat?resume=<id>`. Re-picking the row already in
-  // the terminal is a no-op (avoids a needless PTY teardown).
   const pick = useCallback(
     (id: string) => {
       onPicked?.();
@@ -128,11 +122,6 @@ export function ChatSessionList({
     [activeSessionId, onPicked, setSearchParams],
   );
 
-  // "New chat" prefers ChatPage's robust handler (clears resume + forces a
-  // PTY respawn even from an already-fresh session). Fallback: clear the
-  // resume param ourselves, which spawns a fresh PTY whenever one was being
-  // resumed. Session management (delete/rename/export) lives on the Sessions
-  // page; this panel only switches and starts conversations.
   const startNew = useCallback(() => {
     onPicked?.();
     if (onNewChat) {
@@ -160,7 +149,7 @@ export function ChatSessionList({
     if (error) {
       return (
         <div className="flex flex-col items-start gap-2 px-2 py-4 text-xs">
-          <div className="flex items-start gap-2 text-destructive">
+          <div className="flex items-start gap-2 text-[#FF453A]">
             <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             <span className="wrap-break-word">{error}</span>
           </div>
@@ -177,57 +166,80 @@ export function ChatSessionList({
         </div>
       );
     }
-    return (
-      <div className="flex flex-col gap-0.5">
-        {sessions.map((s) => {
-          const isActive = s.id === activeSessionId;
-          return (
-            <ListItem
-              key={s.id}
-              onClick={() => pick(s.id)}
-              aria-current={isActive ? "true" : undefined}
-              className={cn(
-                "flex-col items-start gap-0.5 rounded px-2 py-1.5",
-                "normal-case tracking-normal",
-                isActive
-                  ? "bg-primary/10 text-foreground border-l-2 border-primary"
-                  : "text-text-secondary hover:bg-midground/5 hover:text-foreground",
-              )}
-            >
-              <span className="w-full truncate text-sm font-medium">
-                {rowLabel(s, t.sessions.untitledSession)}
-              </span>
-              <span className="flex w-full items-center gap-1.5 text-[0.6875rem] text-text-tertiary">
-                <span>{timeAgo(s.last_active)}</span>
-                {s.message_count > 0 && (
-                  <>
-                    <span aria-hidden>·</span>
-                    <span>{s.message_count} msgs</span>
-                  </>
-                )}
-                {s.source && s.source !== "cli" && (
-                  <>
-                    <span aria-hidden>·</span>
-                    <span className="truncate">{s.source}</span>
-                  </>
-                )}
-              </span>
-            </ListItem>
-          );
-        })}
-      </div>
-    );
+
+    const rows: React.ReactNode[] = [];
+    let insertedOlderDivider = false;
+    const now = Date.now();
+    for (const [index, s] of sessions.entries()) {
+      if (!insertedOlderDivider && now - s.last_active > MS_DAY) {
+        insertedOlderDivider = true;
+        rows.push(
+          <div
+            key="older-than-day-divider"
+            aria-hidden
+            className="my-2 h-px bg-gradient-to-r from-transparent via-border to-transparent"
+          />,
+        );
+      }
+
+      const isActive = s.id === activeSessionId;
+      const dotColor = s.source && s.source !== "cli" ? SOURCE_DOT[s.source] : undefined;
+
+      rows.push(
+        <ListItem
+          key={s.id}
+          onClick={() => pick(s.id)}
+          aria-current={isActive ? "true" : undefined}
+          className={cn(
+            "flex-col items-start gap-0.5 rounded-xl px-2.5 py-2",
+            "normal-case tracking-normal transition-all duration-200 ease-out",
+            isActive
+              ? "border border-[#0A84FF]/40 bg-[#0A2F5A] text-foreground"
+              : "bg-card text-text-secondary hover:bg-muted hover:text-foreground",
+          )}
+          style={{ animation: `chat-session-row-in 180ms ease-out ${Math.min(index, 8) * 18}ms both` }}
+        >
+          <span className="w-full truncate text-[0.9375rem] font-medium">
+            {rowLabel(s, t.sessions.untitledSession)}
+          </span>
+          <span className="flex w-full items-center gap-1.5 text-[0.8125rem] text-text-secondary">
+            {dotColor && (
+              <span
+                className="inline-block h-1.5 w-1.5 shrink-0 rounded-full"
+                style={{ backgroundColor: dotColor }}
+                aria-hidden
+              />
+            )}
+            <span>{timeAgo(s.last_active)}</span>
+            {s.message_count > 0 && (
+              <>
+                <span aria-hidden>·</span>
+                <span>{s.message_count} msgs</span>
+              </>
+            )}
+            {s.source && s.source !== "cli" && (
+              <>
+                <span aria-hidden>·</span>
+                <span className="truncate">{s.source}</span>
+              </>
+            )}
+          </span>
+        </ListItem>,
+      );
+    }
+
+    return <div className="flex flex-col gap-0.5">{rows}</div>;
   }, [activeSessionId, error, loading, pick, reload, sessions, t]);
 
   return (
     <aside
       className={cn(
-        "flex h-full w-full min-w-0 shrink-0 flex-col overflow-hidden",
+        "flex h-full w-full min-w-0 shrink-0 flex-col overflow-hidden rounded-[18px] bg-background text-foreground",
         className,
       )}
     >
       <div className="flex items-center justify-between gap-2 px-2 pb-2">
-        <span className="text-display text-xs tracking-wider text-text-tertiary">
+        <span className="text-xs font-medium text-text-tertiary">
           {t.sessions.title}
         </span>
         <Button

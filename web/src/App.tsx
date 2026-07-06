@@ -21,6 +21,7 @@ import {
 import {
   Activity,
   BarChart3,
+  Bookmark,
   BookOpen,
   Clock,
   Code,
@@ -35,6 +36,7 @@ import {
   KeyRound,
   Menu,
   MessageSquare,
+  MessageSquarePlus,
   Package,
   PanelLeftClose,
   PanelLeftOpen,
@@ -60,6 +62,7 @@ import { Spinner } from "@nous-research/ui/ui/components/spinner";
 import { Typography } from "@nous-research/ui/ui/components/typography/index";
 import { cn } from "@/lib/utils";
 import { Backdrop } from "@/components/Backdrop";
+import { GlassScrim, getGlassSidebarStyle } from "@/components/GlassScrim";
 import { SidebarFooter } from "@/components/SidebarFooter";
 import { SidebarStatusStrip, gatewayLine } from "@/components/SidebarStatusStrip";
 import { useBelowBreakpoint } from "@nous-research/ui/hooks/use-below-breakpoint";
@@ -76,6 +79,7 @@ import ConfigPage from "@/pages/ConfigPage";
 import DocsPage from "@/pages/DocsPage";
 import EnvPage from "@/pages/EnvPage";
 import FilesPage from "@/pages/FilesPage";
+import BookmarksPage from "@/pages/BookmarksPage";
 import SessionsPage from "@/pages/SessionsPage";
 import LogsPage from "@/pages/LogsPage";
 import AnalyticsPage from "@/pages/AnalyticsPage";
@@ -93,6 +97,7 @@ import SystemPage from "@/pages/SystemPage";
 import ChatPage from "@/pages/ChatPage";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
+import { ThemeModeToggle } from "@/components/ThemeModeToggle";
 import { useI18n } from "@/i18n";
 import type { Translations } from "@/i18n/types";
 import { PluginPage, PluginSlot, usePlugins } from "@/plugins";
@@ -133,6 +138,7 @@ const CHAT_NAV_ITEM: NavItem = {
 const BUILTIN_ROUTES_CORE: Record<string, ComponentType> = {
   "/": RootRedirect,
   "/sessions": SessionsPage,
+  "/bookmarks": BookmarksPage,
   "/files": FilesPage,
   "/analytics": AnalyticsPage,
   "/models": ModelsPage,
@@ -167,6 +173,7 @@ const BUILTIN_NAV_REST: NavItem[] = [
     label: "Sessions",
     icon: MessageSquare,
   },
+  { path: "/bookmarks", label: "Bookmarks", icon: Bookmark },
   { path: "/files", label: "Files", icon: FolderOpen },
   {
     path: "/analytics",
@@ -203,12 +210,14 @@ const BUILTIN_NAV_REST: NavItem[] = [
 const ICON_MAP: Record<string, ComponentType<{ className?: string }>> = {
   Activity,
   BarChart3,
+  Bookmark,
   Clock,
   Cpu,
   FileText,
   FolderOpen,
   KeyRound,
   MessageSquare,
+  MessageSquarePlus,
   Package,
   Settings,
   Puzzle,
@@ -345,14 +354,43 @@ function buildRoutes(
 }
 
 const SIDEBAR_COLLAPSED_KEY = "hermes-sidebar-collapsed";
+const SIDEBAR_WIDTH_KEY = "hermes-nav-sidebar-width";
 
 export default function App() {
   const { t } = useI18n();
   const { pathname } = useLocation();
   const { manifests, loading: pluginsLoading } = usePlugins();
-  const { theme } = useTheme();
+  const { theme, themeName } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
   const closeMobile = useCallback(() => setMobileOpen(false), []);
+
+  const [navWidth, setNavWidth] = useState<number>(() => {
+    try {
+      const saved = localStorage.getItem(SIDEBAR_WIDTH_KEY);
+      return saved ? Math.min(420, Math.max(140, parseInt(saved, 10))) : 256;
+    } catch { return 256; }
+  });
+  const handleNavDragStart = useCallback((e: MouseEvent) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = navWidth;
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+    function onMove(ev: globalThis.MouseEvent) {
+      const next = Math.min(420, Math.max(140, startW + ev.clientX - startX));
+      setNavWidth(next);
+    }
+    function onUp(ev: globalThis.MouseEvent) {
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+      const next = Math.min(420, Math.max(140, startW + ev.clientX - startX));
+      try { localStorage.setItem(SIDEBAR_WIDTH_KEY, String(next)); } catch { /* */ }
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    }
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+  }, [navWidth]);
 
   const [collapsed, setCollapsed] = useState(() => {
     try {
@@ -455,6 +493,7 @@ export default function App() {
   );
 
   const layoutVariant = theme.layoutVariant ?? "standard";
+  const glassSidebarStyle = getGlassSidebarStyle(themeName);
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -487,13 +526,14 @@ export default function App() {
     >
       <SelectionSwitcher />
       <Backdrop />
+      <GlassScrim />
       <PluginSlot name="backdrop" />
 
       <header
         className={cn(
           "lg:hidden fixed top-0 left-0 right-0 z-40 min-h-14",
           "flex items-center gap-2 px-4 py-2",
-          "border-b border-current/20",
+          "border-b border-white/10",
           "bg-background-base/90 backdrop-blur-sm",
         )}
         style={{
@@ -515,11 +555,16 @@ export default function App() {
         </Button>
 
         <Typography
-          className="font-bold text-[0.95rem] leading-[0.95] tracking-[0.05em] text-midground"
-          style={{ mixBlendMode: "plus-lighter" }}
+          className="font-bold text-[0.95rem] leading-[0.95] tracking-[0.05em] uppercase"
+          style={{ color: "rgba(255,255,255,0.96)" }}
         >
-          {t.app.brand}
+          Hermes
         </Typography>
+
+        <DashboardHeaderActions
+          className="ml-auto border-0 bg-transparent p-0 shadow-none"
+          showSecondary={false}
+        />
       </header>
 
       {mobileOpen && (
@@ -543,25 +588,25 @@ export default function App() {
             id="app-sidebar"
             aria-label={t.app.navigation}
             className={cn(
-              "fixed top-0 left-0 z-50 flex h-dvh max-h-dvh w-64 min-h-0 flex-col",
-              "border-r border-current/20",
-              "bg-background-base/95 backdrop-blur-sm",
+              "fixed top-0 left-0 z-50 flex h-dvh max-h-dvh min-h-0 flex-col",
+              "border-r-0",
               "transition-[transform] duration-200 ease-out",
               mobileOpen ? "translate-x-0" : "-translate-x-full",
-              "lg:sticky lg:top-0 lg:translate-x-0 lg:shrink-0 lg:overflow-hidden",
+              "lg:sticky lg:top-0 lg:z-40 lg:translate-x-0 lg:shrink-0 lg:overflow-hidden",
               "lg:transition-[width] lg:duration-[600ms] lg:ease-[cubic-bezier(0.33,1.35,0.62,1)]",
-              collapsed && "lg:w-14",
             )}
             style={{
-              background: "var(--component-sidebar-background)",
+              width: isDesktopCollapsed ? 56 : navWidth,
+              background: "var(--component-sidebar-background, var(--background-base))",
               clipPath: "var(--component-sidebar-clip-path)",
               borderImage: "var(--component-sidebar-border-image)",
+              ...glassSidebarStyle,
             }}
           >
             <div
               className={cn(
                 "flex h-14 shrink-0 items-center gap-2",
-                "border-b border-current/20",
+                "border-b border-white/10",
                 collapsed ? "lg:justify-center lg:px-0" : "px-4 justify-between",
               )}
             >
@@ -574,12 +619,10 @@ export default function App() {
                 <PluginSlot name="header-left" />
 
                 <Typography
-                  className="font-bold text-[1.125rem] leading-[0.95] tracking-[0.0525rem] text-midground uppercase"
-                  style={{ mixBlendMode: "plus-lighter" }}
+                  className="font-bold text-[1.125rem] leading-[0.95] tracking-[0.0525rem] uppercase"
+                  style={{ color: "rgba(255,255,255,0.96)", letterSpacing: "0.07em" }}
                 >
                   Hermes
-                  <br />
-                  Agent
                 </Typography>
               </div>
 
@@ -613,7 +656,7 @@ export default function App() {
             <ProfileSwitcher collapsed={isDesktopCollapsed} />
 
             <nav
-              className="min-h-0 w-full flex-1 overflow-y-auto overflow-x-hidden border-t border-current/10 py-2"
+              className="min-h-0 w-full flex-1 overflow-y-auto overflow-x-hidden border-t border-white/10 py-2"
               aria-label={t.app.navigation}
             >
               <ul className="flex flex-col">
@@ -632,13 +675,13 @@ export default function App() {
               {sidebarNav.pluginItems.length > 0 && (
                 <div
                   aria-labelledby="hermes-sidebar-plugin-nav-heading"
-                  className="flex flex-col border-t border-current/10 pb-2"
+                  className="flex flex-col border-t border-white/10 pb-2"
                   role="group"
                 >
                   <span
                     className={cn(
                       "px-5 pt-2.5 pb-1",
-                      "font-mondwest text-display text-xs tracking-[0.12em] text-text-tertiary",
+                      "text-xs tracking-tight text-text-tertiary",
                       isDesktopCollapsed && "lg:hidden",
                     )}
                     id="hermes-sidebar-plugin-nav-heading"
@@ -714,7 +757,20 @@ export default function App() {
               <AuthWidget />
               <SidebarFooter status={sidebarStatus} />
             </div>
+
+            {/* Nav sidebar drag-resize handle — only visible/active on desktop expanded */}
+            {!isDesktopCollapsed && (
+              <div
+                className="absolute right-0 top-0 bottom-0 z-10 hidden w-1 cursor-col-resize hover:bg-primary/30 active:bg-primary/50 transition-colors duration-100 lg:block"
+                onMouseDown={handleNavDragStart}
+                aria-hidden
+              />
+            )}
           </aside>
+
+          <div className="pointer-events-none absolute right-3 top-0 z-30 hidden h-14 items-center sm:right-6 lg:flex">
+            <DashboardHeaderActions className="pointer-events-auto" />
+          </div>
 
           <PageHeaderProvider pluginTabs={pluginTabMeta}>
             <div
@@ -791,6 +847,82 @@ export default function App() {
   );
 }
 
+function DashboardHeaderActions({
+  className,
+  showSecondary = true,
+}: DashboardHeaderActionsProps) {
+  const navigate = useNavigate();
+  const { pathname, search } = useLocation();
+  const { t } = useI18n();
+
+  const startNewChat = useCallback(() => {
+    const normalizedPath = pathname.replace(/\/$/, "") || "/";
+    if (normalizedPath === "/chat" && search === "") {
+      window.location.reload();
+      return;
+    }
+
+    navigate({ pathname: "/chat", search: "" });
+  }, [navigate, pathname, search]);
+
+  const openDocs = useCallback(() => {
+    navigate("/docs");
+  }, [navigate]);
+
+  const refreshPage = useCallback(() => {
+    window.location.reload();
+  }, []);
+
+  return (
+    <div
+      className={cn(
+        "flex items-center gap-1 rounded-2xl border border-current/15 bg-card/45 p-1 backdrop-blur-xl",
+        "shadow-[0_10px_30px_-18px_rgba(0,0,0,0.65)]",
+        className,
+      )}
+    >
+      <Button
+        ghost
+        size="icon"
+        onClick={startNewChat}
+        aria-label={t.sessions.newChat}
+        title={t.sessions.newChat}
+        className="h-9 w-9 rounded-xl text-text-secondary hover:bg-white/14 hover:text-midground"
+      >
+        <MessageSquarePlus className="h-4 w-4" />
+      </Button>
+
+      {showSecondary ? (
+        <>
+          <Button
+            ghost
+            size="icon"
+            onClick={openDocs}
+            aria-label={t.app.openDocumentation}
+            title={t.app.openDocumentation}
+            className="h-9 w-9 rounded-xl text-text-secondary hover:bg-white/14 hover:text-midground"
+          >
+            <BookOpen className="h-4 w-4" />
+          </Button>
+
+          <Button
+            ghost
+            size="icon"
+            onClick={refreshPage}
+            aria-label={t.common.refresh}
+            title={t.common.refresh}
+            className="h-9 w-9 rounded-xl text-text-secondary hover:bg-white/14 hover:text-midground"
+          >
+            <RotateCw className="h-4 w-4" />
+          </Button>
+        </>
+      ) : null}
+
+      <ThemeModeToggle />
+    </div>
+  );
+}
+
 /**
  * Remounts the entire routed page tree when the global management profile
  * changes. Pages load their data on mount; without this, a page opened
@@ -845,7 +977,7 @@ function SidebarNavLink({
           cn(
             "group/nav relative flex items-center gap-3",
             "px-5 py-2.5",
-            "font-mondwest text-display uppercase text-sm tracking-[0.12em]",
+            "text-sm tracking-tight",
             "whitespace-nowrap transition-colors cursor-pointer",
             "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-midground",
             isActive
@@ -942,7 +1074,7 @@ function SidebarSystemActions({
       <span
         className={cn(
           "px-5 pt-0.5 pb-0.5",
-          "font-mondwest text-display text-xs tracking-[0.12em] text-text-tertiary",
+          "text-xs tracking-tight text-text-tertiary",
           collapsed && "lg:hidden",
         )}
       >
@@ -1012,7 +1144,7 @@ function SystemActionButton({
         className={cn(
           "group/action relative flex w-full items-center gap-3",
           "px-5 py-2.5",
-          "font-mondwest text-display text-xs tracking-[0.1em]",
+          "text-xs tracking-tight",
           "whitespace-nowrap transition-colors cursor-pointer",
           "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-midground",
           busy
@@ -1187,7 +1319,7 @@ function SidebarTooltip({ anchor, label, warmRef }: SidebarTooltipProps) {
         "fixed z-[100] pointer-events-none",
         "px-2 py-1",
         "bg-background-base/95 border border-current/20 backdrop-blur-sm shadow-lg",
-        "font-mondwest text-display text-xs tracking-[0.1em] text-midground uppercase",
+        "text-xs tracking-tight text-midground",
       )}
       style={{
         top: rect.top + rect.height / 2,
@@ -1216,6 +1348,11 @@ interface NavItem {
   label: string;
   labelKey?: string;
   path: string;
+}
+
+interface DashboardHeaderActionsProps {
+  className?: string;
+  showSecondary?: boolean;
 }
 
 interface SidebarIconWithTooltipProps {
@@ -1263,3 +1400,8 @@ interface SystemActionItem {
   runningLabel: string;
   spin: boolean;
 }
+
+
+
+
+

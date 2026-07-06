@@ -359,12 +359,12 @@ export default function FilesPage() {
       <Card className="min-w-0 max-w-full overflow-hidden">
         <CardContent className="overflow-x-auto p-0">
           {error && (
-            <div className="border-b border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">
+            <div className="border-b border-[#FF453A]/20 bg-[#FF453A]/10 p-3 text-sm text-[#FF453A]">
               {error}
             </div>
           )}
 
-          <div className="grid min-w-[42rem] grid-cols-[minmax(12rem,1fr)_7rem_10rem_5.5rem] items-center gap-3 border-b border-border px-4 py-2 text-xs font-semibold uppercase tracking-[0.08em] text-text-tertiary">
+          <div className="flex flex-col gap-2 border-b border-white/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.08em] text-text-tertiary sm:grid sm:min-w-0 sm:grid-cols-[minmax(12rem,1fr)_7rem_10rem_5.5rem] sm:items-center">
             <span>Name</span>
             <span>Size</span>
             <span>Modified</span>
@@ -375,7 +375,7 @@ export default function FilesPage() {
             <button
               type="button"
               onClick={() => setCurrentPath(listing.parent ?? undefined)}
-              className="grid w-full min-w-[42rem] grid-cols-[minmax(12rem,1fr)_7rem_10rem_5.5rem] items-center gap-3 border-b border-border/60 px-4 py-2 text-left text-sm transition hover:bg-background/40"
+              className="flex w-full flex-col gap-2 border-b border-white/5 px-4 py-2 text-left text-sm transition hover:bg-background/40 sm:grid sm:min-w-0 sm:grid-cols-[minmax(12rem,1fr)_7rem_10rem_5.5rem] sm:items-center"
             >
               <span className="flex min-w-0 items-center gap-2 font-mono text-text-secondary">
                 <ArrowUp className="h-4 w-4 shrink-0 text-text-tertiary" />
@@ -398,7 +398,7 @@ export default function FilesPage() {
             listing?.entries.map((entry) => (
               <div
                 key={entry.path}
-                className="grid min-w-[42rem] grid-cols-[minmax(12rem,1fr)_7rem_10rem_5.5rem] items-center gap-3 border-b border-border/60 px-4 py-2 text-sm last:border-b-0 hover:bg-background/35"
+                className="flex flex-col gap-2 border-b border-white/5 px-4 py-2 text-sm last:border-b-0 hover:bg-background/35 sm:grid sm:min-w-0 sm:grid-cols-[minmax(12rem,1fr)_7rem_10rem_5.5rem] sm:items-center"
               >
                 <button
                   type="button"
@@ -406,7 +406,7 @@ export default function FilesPage() {
                   className="flex min-w-0 items-center gap-2 text-left font-mono text-foreground"
                 >
                   {entry.is_directory ? (
-                    <Folder className="h-4 w-4 shrink-0 text-warning" />
+                    <Folder className="h-4 w-4 shrink-0 text-[#FFD60A]" />
                   ) : (
                     <FileIcon className="h-4 w-4 shrink-0 text-text-tertiary" />
                   )}
@@ -444,7 +444,7 @@ export default function FilesPage() {
                     type="button"
                     onClick={() => setPendingDelete(entry)}
                     aria-label={`Delete ${entry.name}`}
-                    className="text-destructive hover:text-destructive"
+                    className="text-[#FF453A] hover:text-[#FF453A]"
                   >
                     <Trash2 />
                   </Button>

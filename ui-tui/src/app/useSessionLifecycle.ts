@@ -206,7 +206,12 @@ export function useSessionLifecycle(opts: UseSessionLifecycleOptions) {
         await closeSession(getUiState().sid)
       }
 
-      const r = await rpc<SessionCreateResponse>('session.create', { cols: colsRef.current })
+      const createParams: Record<string, unknown> = { cols: colsRef.current }
+      const envCwd = process.env.HERMES_CWD?.trim()
+      if (envCwd) {
+        createParams.cwd = envCwd
+      }
+      const r = await rpc<SessionCreateResponse>('session.create', createParams)
 
       if (!r) {
         patchUiState({ status: 'ready' })

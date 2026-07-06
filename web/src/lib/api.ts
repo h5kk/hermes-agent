@@ -317,6 +317,21 @@ function appendProfileParam(url: string, profile?: string): string {
 export const api = {
   buildWsUrl,
   getStatus: () => fetchJSON<StatusResponse>("/api/status"),
+  getBookmarks: (params: {
+    address: string;
+    days?: number;
+    limit?: number;
+    fromMeOnly?: boolean;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params.address.trim()) qs.set("address", params.address.trim());
+    if (params.days) qs.set("days", String(params.days));
+    if (params.limit) qs.set("limit", String(params.limit));
+    if (params.fromMeOnly !== undefined) {
+      qs.set("from_me_only", String(params.fromMeOnly));
+    }
+    return fetchJSON<BookmarksResponse>(`/api/bookmarks?${qs.toString()}`);
+  },
   /**
    * Identity probe for the dashboard auth gate (Phase 7).
    *
@@ -424,6 +439,15 @@ export const api = {
     const query = path ? `?path=${encodeURIComponent(path)}` : "";
     return fetchJSON<ManagedFilesResponse>(`/api/files${query}`);
   },
+  getDefaultCwd: () => fetchJSON<FsDefaultCwdResponse>("/api/fs/default-cwd"),
+  getProjects: (profile = getManagementProfile()) =>
+    fetchJSON<ProjectsResponse>(appendProfileParam("/api/projects", profile)),
+  setActiveProject: (id: string | null, profile = getManagementProfile()) =>
+    fetchJSON<ProjectsResponse>("/api/projects/active", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, profile: profile || undefined }),
+    }),
   readFile: (path: string) =>
     fetchJSON<ManagedFileReadResponse>(
       `/api/files/read?path=${encodeURIComponent(path)}`,
@@ -1658,6 +1682,37 @@ export interface StatusResponse {
   version: string;
 }
 
+export interface BookmarkItem {
+  id: string;
+  url: string;
+  domain: string;
+  title: string;
+  summary: string;
+  tags: string[];
+  date: string;
+  timestamp: number;
+  note: string;
+  message_guid?: string | null;
+  sent_by_me: boolean;
+}
+
+export interface BookmarksResponse {
+  items: BookmarkItem[];
+  total: number;
+  days: number;
+  from_me_only: boolean;
+  source: {
+    address: string;
+    server: string;
+  };
+  scanned_messages: number;
+  tags: Record<string, number>;
+  domains: Record<string, number>;
+  cached?: boolean;
+  profile_ms?: number;
+  pages_scanned?: number;
+}
+
 export interface SessionInfo {
   id: string;
   source: string | null;
@@ -1770,6 +1825,37 @@ export interface ManagedFilesResponse {
   locked_root: string | null;
   can_change_path: boolean;
   entries: ManagedFileEntry[];
+}
+
+export interface FsDefaultCwdResponse {
+  cwd: string;
+  branch?: string;
+}
+
+export interface ProjectFolderInfo {
+  path: string;
+  label?: string | null;
+  is_primary?: boolean;
+  added_at?: number;
+}
+
+export interface ProjectInfo {
+  id: string;
+  slug: string;
+  name: string;
+  description?: string | null;
+  icon?: string | null;
+  color?: string | null;
+  board_slug?: string | null;
+  primary_path?: string | null;
+  archived?: boolean;
+  created_at?: number;
+  folders?: ProjectFolderInfo[];
+}
+
+export interface ProjectsResponse {
+  active_id: string | null;
+  projects: ProjectInfo[];
 }
 
 export interface ManagedFileReadResponse {

@@ -306,13 +306,13 @@ export function ChatSidebar({
   return (
     <aside
       className={cn(
-        "flex h-full w-full min-w-0 shrink-0 flex-col gap-3 overflow-y-auto overflow-x-hidden pr-1",
+        "flex h-full w-full min-w-0 shrink-0 flex-col gap-3 overflow-y-auto overflow-x-hidden pr-1 [font-family:var(--theme-font-sans)]",
         className,
       )}
     >
-      <Card className="flex items-center justify-between gap-2 px-3 py-2">
+      <Card className="flex items-center justify-between gap-2 rounded-[20px] px-3 py-2">
         <div className="min-w-0 flex-1">
-          <div className="text-display text-xs tracking-wider text-text-tertiary">
+          <div className="text-xs tracking-normal text-text-tertiary">
             model
           </div>
 
@@ -341,7 +341,7 @@ export function ChatSidebar({
       </Card>
 
       {supportsReasoning && (
-        <Card className="py-0">
+        <Card className="rounded-[20px] py-0">
           <ReasoningPicker
             currentModel={modelName}
             refreshKey={modelRefreshKey}
@@ -355,27 +355,27 @@ export function ChatSidebar({
       )}
 
       {modelNotice && (
-        <Card className="flex items-start gap-2 border-warning/40 bg-warning/5 px-3 py-2 text-xs">
-          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" />
+        <Card className="flex items-start gap-2 rounded-[20px] border-[#FFD60A]/40 bg-[#FFD60A]/10 px-3 py-2 text-xs text-[#FFD60A]">
+          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#FFD60A]" />
 
-          <div className="wrap-break-word min-w-0 flex-1 text-text-secondary">
+          <div className="wrap-break-word min-w-0 flex-1">
             {modelNotice}
           </div>
         </Card>
       )}
 
       {banner && (
-        <Card className="flex items-start gap-2 border-destructive/40 bg-destructive/5 px-3 py-2 text-xs">
-          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive" />
+        <Card className="flex items-start gap-2 rounded-[20px] border-[#FF453A]/40 bg-[#FF453A]/10 px-3 py-2 text-xs text-[#FF453A]">
+          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#FF453A]" />
 
           <div className="min-w-0 flex-1">
-            <div className="wrap-break-word text-destructive">{banner}</div>
+            <div className="wrap-break-word">{banner}</div>
 
             {error && (
               <Button
                 size="sm"
                 outlined
-                className="mt-1"
+                className="mt-1 rounded-xl"
                 onClick={reconnect}
                 prefix={<RefreshCw />}
               >
@@ -431,3 +431,4 @@ export function ChatSidebar({
     </aside>
   );
 }
+

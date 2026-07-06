@@ -164,13 +164,13 @@ export function OAuthLoginModal({ provider, onClose, onSuccess }: Props) {
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-background/85 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-background/70 backdrop-blur-sm p-4"
       onClick={handleBackdrop}
       role="dialog"
       aria-modal="true"
       aria-labelledby="oauth-modal-title"
     >
-      <div className={cn(themedBody, "relative w-full max-w-md border border-border bg-card shadow-2xl")}>
+      <div className={cn(themedBody, "relative w-full max-w-md overflow-hidden rounded-[20px] border border-white/10 bg-card/85 shadow-2xl backdrop-blur-xl")}>
         <Button
           ghost
           size="icon"
@@ -185,8 +185,7 @@ export function OAuthLoginModal({ provider, onClose, onSuccess }: Props) {
             <H2
               id="oauth-modal-title"
               variant="sm"
-              mondwest
-              className="tracking-wider uppercase"
+              className="[font-family:var(--theme-font-sans)] tracking-normal"
             >
               {t.oauth.connect} {provider.name}
             </H2>
@@ -260,8 +259,8 @@ export function OAuthLoginModal({ provider, onClose, onSuccess }: Props) {
               <p className="text-sm text-muted-foreground">
                 {t.oauth.enterCodePrompt}
               </p>
-              <div className="flex items-center justify-between gap-2 border border-border bg-secondary/30 p-4">
-                <code className="font-mono-ui text-2xl tracking-widest text-foreground">
+              <div className="flex items-center justify-between gap-2 rounded-[20px] border border-white/10 bg-muted/50 p-4 backdrop-blur-xl">
+                <code className="font-mono text-2xl tracking-normal text-foreground">
                   {
                     (
                       start as Extract<
@@ -298,7 +297,7 @@ export function OAuthLoginModal({ provider, onClose, onSuccess }: Props) {
                 <ExternalLink className="h-3 w-3" />
                 {t.oauth.reOpenVerification}
               </a>
-              <div className="flex items-center gap-2 text-xs text-muted-foreground border-t border-border pt-3">
+              <div className="flex items-center gap-2 border-t border-white/10 pt-3 text-xs text-muted-foreground">
                 <Spinner className="text-xs" />
                 {t.oauth.waitingAuth}
               </div>
@@ -306,7 +305,7 @@ export function OAuthLoginModal({ provider, onClose, onSuccess }: Props) {
           )}
 
           {phase === "approved" && (
-            <div className="flex items-center gap-3 py-6 text-sm text-success">
+            <div className="flex items-center gap-3 py-6 text-sm text-[#32D74B]">
               <Check className="h-5 w-5" />
               {t.oauth.connectedClosing}
             </div>
@@ -314,7 +313,7 @@ export function OAuthLoginModal({ provider, onClose, onSuccess }: Props) {
 
           {phase === "error" && (
             <>
-              <div className="border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+              <div className="rounded-[20px] border border-[#FF453A]/30 bg-[#FF453A]/10 p-3 text-sm text-[#FF453A]">
                 {errorMsg || t.oauth.loginFailed}
               </div>
               <div className="flex justify-end gap-2">

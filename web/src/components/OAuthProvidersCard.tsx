@@ -93,11 +93,11 @@ export function OAuthProvidersCard({ onError, onSuccess }: Props) {
   const totalCount = providers?.length ?? 0;
 
   return (
-    <Card>
+    <Card className="rounded-[20px] border-white/10 bg-card/80 backdrop-blur-xl">
       <CardHeader>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="h-5 w-5 text-muted-foreground" />
+            <ShieldCheck className="h-5 w-5 text-[#0A84FF]" />
             <CardTitle className="text-base">
               {t.oauth.providerLogins}
             </CardTitle>
@@ -130,7 +130,7 @@ export function OAuthProvidersCard({ onError, onSuccess }: Props) {
             {t.oauth.noProviders}
           </p>
         )}
-        <div className="flex flex-col divide-y divide-border">
+        <div className="flex flex-col gap-2">
           {providers?.map((p) => {
             const expiresLabel = formatExpiresAt(
               p.status.expires_at,
@@ -140,11 +140,11 @@ export function OAuthProvidersCard({ onError, onSuccess }: Props) {
             return (
               <div
                 key={p.id}
-                className="flex items-center justify-between gap-4 py-3"
+                className="flex items-center justify-between gap-4 rounded-[20px] border border-white/10 bg-muted/35 p-3"
               >
                 <div className="flex items-start gap-3 min-w-0 flex-1">
                   {p.status.logged_in ? (
-                    <ShieldCheck className="h-5 w-5 text-success shrink-0 mt-0.5" />
+                    <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#32D74B]" />
                   ) : (
                     <ShieldOff className="h-5 w-5 text-muted-foreground shrink-0 mt-0.5" />
                   )}
@@ -153,28 +153,28 @@ export function OAuthProvidersCard({ onError, onSuccess }: Props) {
                       <span className="font-medium text-sm">{p.name}</span>
                       <Badge
                         tone="outline"
-                        className="text-xs tracking-wide"
+                        className="rounded-xl border-white/10 text-xs tracking-normal"
                       >
                         {t.oauth.flowLabels[p.flow]}
                       </Badge>
                       {p.status.logged_in && (
-                        <Badge tone="success" className="text-xs">
+                        <Badge tone="success" className="rounded-xl text-xs">
                           {t.oauth.connected}
                         </Badge>
                       )}
                       {expiresLabel === "expired" && (
-                        <Badge tone="destructive" className="text-xs">
+                        <Badge tone="destructive" className="rounded-xl text-xs">
                           {t.oauth.expired}
                         </Badge>
                       )}
                       {expiresLabel && expiresLabel !== "expired" && (
-                        <Badge tone="outline" className="text-xs">
+                        <Badge tone="outline" className="rounded-xl border-white/10 text-xs">
                           {expiresLabel}
                         </Badge>
                       )}
                     </div>
                     {p.status.logged_in && p.status.token_preview && (
-                      <span className="truncate text-xs font-mono-ui text-text-secondary">
+                      <span className="truncate font-mono text-xs text-text-secondary">
                         <span className="text-text-tertiary">token </span>
                         {p.status.token_preview}
                         {p.status.source_label && (
@@ -193,7 +193,7 @@ export function OAuthProvidersCard({ onError, onSuccess }: Props) {
                         </span>
 
                         <div className="flex min-w-0 flex-wrap items-center gap-2">
-                          <code className="font-courier truncate text-xs opacity-60">
+                          <code className="truncate font-mono text-xs opacity-60">
                             {p.cli_command}
                           </code>
 
@@ -206,7 +206,7 @@ export function OAuthProvidersCard({ onError, onSuccess }: Props) {
                       </>
                     )}
                     {p.status.error && (
-                      <span className="text-xs text-destructive">
+                      <span className="text-xs text-[#FF453A]">
                         {p.status.error}
                       </span>
                     )}
@@ -230,7 +230,7 @@ export function OAuthProvidersCard({ onError, onSuccess }: Props) {
                   {!p.status.logged_in && p.flow !== "external" && (
                     <Button
                       size="sm"
-                      className="uppercase"
+                      className="normal-case tracking-normal"
                       onClick={() => setLoginFor(p)}
                     >
                       {t.oauth.login}
@@ -240,7 +240,7 @@ export function OAuthProvidersCard({ onError, onSuccess }: Props) {
                     <Button
                       size="sm"
                       outlined
-                      className="uppercase"
+                      className="normal-case tracking-normal"
                       onClick={() => setDisconnectTarget(p)}
                       disabled={isBusy}
                       prefix={isBusy ? <Spinner /> : undefined}

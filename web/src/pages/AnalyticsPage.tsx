@@ -145,17 +145,17 @@ function TokenBarChart({ daily }: { daily: AnalyticsDailyEntry[] }) {
             {t.analytics.dailyTokenUsage}
           </CardTitle>
         </div>
-        <div className="flex items-center gap-4 font-mondwest normal-case text-xs text-muted-foreground">
+        <div className="flex items-center gap-4 text-xs text-muted-foreground">
           <div className="flex items-center gap-1.5">
             <div
-              className="h-2.5 w-2.5"
+              className="h-2.5 w-2.5 rounded-full"
               style={{ backgroundColor: "var(--series-input-token)" }}
             />
             {t.analytics.input}
           </div>
           <div className="flex items-center gap-1.5">
             <div
-              className="h-2.5 w-2.5"
+              className="h-2.5 w-2.5 rounded-full"
               style={{ backgroundColor: "var(--series-output-token)" }}
             />
             {t.analytics.output}
@@ -182,7 +182,7 @@ function TokenBarChart({ daily }: { daily: AnalyticsDailyEntry[] }) {
                 style={{ height: CHART_HEIGHT_PX }}
               >
                 <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover:block z-10 pointer-events-none">
-                  <div className="font-mondwest normal-case bg-card border border-border px-2.5 py-1.5 text-xs text-foreground shadow-lg whitespace-nowrap">
+                  <div className="rounded-xl border border-white/10 bg-card/90 px-2.5 py-1.5 text-xs text-foreground shadow-lg backdrop-blur-xl whitespace-nowrap">
                     <div className="font-medium">{formatDate(d.day)}</div>
                     <div>
                       {t.analytics.input}: {formatTokens(d.input_tokens)}
@@ -218,7 +218,7 @@ function TokenBarChart({ daily }: { daily: AnalyticsDailyEntry[] }) {
           })}
         </div>
 
-        <div className="flex justify-between mt-2 font-mondwest normal-case text-xs text-text-tertiary">
+        <div className="flex justify-between mt-2 text-xs text-text-tertiary">
           <span>{daily.length > 0 ? formatDate(daily[0].day) : ""}</span>
           {daily.length > 2 && (
             <span>{formatDate(daily[Math.floor(daily.length / 2)].day)}</span>
@@ -250,9 +250,9 @@ function DailyTable({ daily }: { daily: AnalyticsDailyEntry[] }) {
       </CardHeader>
       <CardContent>
         <div className="overflow-x-auto">
-          <table className="w-full font-mondwest normal-case text-sm">
+          <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-border text-muted-foreground text-xs">
+              <tr className="border-b border-white/10 text-muted-foreground text-xs">
                 <SortHeader label={t.analytics.date} col="day" sortKey={sortKey} sortDir={sortDir} toggle={toggle} className="text-left py-2 pr-4 font-medium" />
                 <SortHeader label={t.sessions.title} col="sessions" sortKey={sortKey} sortDir={sortDir} toggle={toggle} className="text-right py-2 px-4 font-medium" />
                 <SortHeader label={t.analytics.input} col="input_tokens" sortKey={sortKey} sortDir={sortDir} toggle={toggle} className="text-right py-2 px-4 font-medium" />
@@ -263,7 +263,7 @@ function DailyTable({ daily }: { daily: AnalyticsDailyEntry[] }) {
               {sorted.map((d) => (
                 <tr
                     key={d.day}
-                    className="border-b border-border/50 hover:bg-secondary/20 transition-colors"
+                    className="border-b border-white/5 hover:bg-secondary/20 transition-colors"
                   >
                   <td className="py-2 pr-4 font-medium">
                       {formatDate(d.day)}
@@ -309,9 +309,9 @@ function ModelTable({ models }: { models: AnalyticsModelEntry[] }) {
       </CardHeader>
       <CardContent>
         <div className="overflow-x-auto">
-          <table className="w-full font-mondwest normal-case text-sm">
+          <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-border text-muted-foreground text-xs">
+              <tr className="border-b border-white/10 text-muted-foreground text-xs">
                 <SortHeader label={t.analytics.model} col="model" sortKey={sortKey} sortDir={sortDir} toggle={toggle} className="text-left py-2 pr-4 font-medium" />
                 <SortHeader label={t.sessions.title} col="sessions" sortKey={sortKey} sortDir={sortDir} toggle={toggle} className="text-right py-2 px-4 font-medium" />
                 <SortHeader label={t.analytics.tokens} col="input_tokens" sortKey={sortKey} sortDir={sortDir} toggle={toggle} className="text-right py-2 pl-4 font-medium" />
@@ -321,10 +321,10 @@ function ModelTable({ models }: { models: AnalyticsModelEntry[] }) {
               {sorted.map((m) => (
                 <tr
                   key={m.model}
-                  className="border-b border-border/50 hover:bg-secondary/20 transition-colors"
+                  className="border-b border-white/5 hover:bg-secondary/20 transition-colors"
                 >
                   <td className="py-2 pr-4">
-                    <span className="font-mono-ui text-xs">{m.model}</span>
+                    <span className="font-mono text-xs">{m.model}</span>
                   </td>
                   <td className="text-right py-2 px-4 text-muted-foreground">
                     {m.sessions}
@@ -364,9 +364,9 @@ function SkillTable({ skills }: { skills: AnalyticsSkillEntry[] }) {
       </CardHeader>
       <CardContent>
         <div className="overflow-x-auto">
-          <table className="w-full font-mondwest normal-case text-sm">
+          <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-border text-muted-foreground text-xs">
+              <tr className="border-b border-white/10 text-muted-foreground text-xs">
                 <SortHeader label={t.analytics.skill} col="skill" sortKey={sortKey} sortDir={sortDir} toggle={toggle} className="text-left py-2 pr-4 font-medium" />
                 <SortHeader label={t.analytics.loads} col="view_count" sortKey={sortKey} sortDir={sortDir} toggle={toggle} className="text-right py-2 px-4 font-medium" />
                 <SortHeader label={t.analytics.edits} col="manage_count" sortKey={sortKey} sortDir={sortDir} toggle={toggle} className="text-right py-2 px-4 font-medium" />
@@ -378,10 +378,10 @@ function SkillTable({ skills }: { skills: AnalyticsSkillEntry[] }) {
               {sorted.map((skill) => (
                 <tr
                   key={skill.skill}
-                  className="border-b border-border/50 hover:bg-secondary/20 transition-colors"
+                  className="border-b border-white/5 hover:bg-secondary/20 transition-colors"
                 >
                   <td className="py-2 pr-4">
-                    <span className="font-mono-ui text-xs">{skill.skill}</span>
+                    <span className="font-mono text-xs">{skill.skill}</span>
                   </td>
                   <td className="text-right py-2 px-4 text-muted-foreground">
                     {skill.view_count}
@@ -489,7 +489,7 @@ export default function AnalyticsPage() {
         <Card>
           <CardContent className="py-12">
             <div className="mx-auto flex max-w-2xl flex-col gap-3 text-sm text-muted-foreground">
-              <h2 className="font-mondwest text-display text-base tracking-wider text-foreground">
+              <h2 className="text-base font-semibold text-foreground">
                 Token analytics hidden
               </h2>
               <p>
@@ -524,14 +524,14 @@ export default function AnalyticsPage() {
 
       {showTokens && loading && !data && (
         <div className="flex items-center justify-center py-24">
-          <Spinner className="text-2xl text-primary" />
+          <Spinner className="text-2xl text-[#0A84FF]" />
         </div>
       )}
 
       {showTokens && error && (
         <Card>
           <CardContent className="py-6">
-            <p className="text-sm text-destructive text-center">{error}</p>
+            <p className="text-sm text-[#FF453A] text-center">{error}</p>
           </CardContent>
         </Card>
       )}

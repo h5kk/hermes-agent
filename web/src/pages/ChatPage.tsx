@@ -23,21 +23,60 @@ import { WebglAddon } from "@xterm/addon-webgl";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { Button } from "@nous-research/ui/ui/components/button";
-import { Typography } from "@nous-research/ui/ui/components/typography/index";
+import { Input } from "@nous-research/ui/ui/components/input";
+
 import { cn } from "@/lib/utils";
-import { Copy, PanelRight, RotateCcw, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import {
+  Brain,
+  ChevronDown,
+  Bot,
+  Copy,
+  FolderOpen,
+  ImagePlus,
+  Loader2,
+  MessageSquare,
+  PanelRight,
+  RotateCcw,
+  SendHorizontal,
+  SquareTerminal,
+  User,
+  X,
+} from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ClipboardEvent as ReactClipboardEvent,
+  type DragEvent as ReactDragEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
+import { createPortal, flushSync } from "react-dom";
 import { useSearchParams } from "react-router-dom";
 
 import { ChatSidebar } from "@/components/ChatSidebar";
 import { ChatSessionList } from "@/components/ChatSessionList";
+import { ChatThread } from "@/components/ChatThread";
+import { Markdown } from "@/components/Markdown";
+import { ModelPickerDialog } from "@/components/ModelPickerDialog";
+import { ModelReloadConfirm } from "@/components/ModelReloadConfirm";
+import { ReasoningPicker } from "@/components/ReasoningPicker";
+import { SlashPopover, type SlashPopoverHandle } from "@/components/SlashPopover";
 import { usePageHeader } from "@/contexts/usePageHeader";
 import { useI18n } from "@/i18n";
-import { api } from "@/lib/api";
+import { api, type ProjectInfo, type SessionMessage } from "@/lib/api";
+import {
+  composePromptForSubmit,
+  isImageAttachmentFile,
+  mergeSessionMessagesPreservingLocal,
+} from "@/lib/chat-composer";
 import { normalizeSessionTitle } from "@/lib/chat-title";
+import { GatewayClient, type ConnectionState, type GatewayEvent } from "@/lib/gatewayClient";
+import { executeSlash } from "@/lib/slashExec";
 import { PluginSlot } from "@/plugins";
 import { useTheme } from "@/themes";
+import { getGlassSidebarStyle } from "@/components/GlassScrim";
 import { useProfileScope } from "@/contexts/useProfileScope";
 
 // Channel id ties this chat tab's PTY child (publisher) to its sidebar
@@ -66,6 +105,40 @@ const TERMINAL_THEME_STATIC = {
   cursorAccent: "#0d2626",
   selectionBackground: "#f0e6d244",
 };
+
+const TERMINAL_FONT_FAMILY_FALLBACK =
+  "ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace";
+const CHAT_SIDEBAR_WIDTH_STORAGE_KEY = "hermes-chat-sidebar-width";
+const LEGACY_CHAT_SIDEBAR_WIDTH_STORAGE_KEY =
+  "hermes-chat-session-panel-width";
+const CHAT_WORKSPACE_PATH_STORAGE_KEY = "hermes-chat-workspace-path";
+const CHAT_SIDEBAR_DEFAULT_WIDTH = 302;
+const CHAT_SIDEBAR_MIN_WIDTH = 216;
+const CHAT_SIDEBAR_MAX_WIDTH = 486;
+const CHAT_COMPOSER_MAX_LINES = 10;
+
+function clampChatSidebarWidth(width: number): number {
+  return Math.min(
+    CHAT_SIDEBAR_MAX_WIDTH,
+    Math.max(CHAT_SIDEBAR_MIN_WIDTH, width),
+  );
+}
+
+function parseStoredChatSidebarWidth(value: string | null): number | null {
+  if (!value) return null;
+  const parsed = Number.parseInt(value, 10);
+  return Number.isFinite(parsed) ? clampChatSidebarWidth(parsed) : null;
+}
+
+function readThemeFontVar(name: string, fallback: string): string {
+  if (typeof window === "undefined") return fallback;
+  return (
+    window
+      .getComputedStyle(document.documentElement)
+      .getPropertyValue(name)
+      .trim() || fallback
+  );
+}
 
 /**
  * CSS width for xterm font tiers.
@@ -100,11 +173,144 @@ function terminalLineHeightForWidth(layoutWidthPx: number): number {
   return layoutWidthPx < 1024 ? 1.02 : 1.15;
 }
 
+interface ChatGatewayPayload {
+  message?: string;
+  session_id?: string;
+  status?: string;
+  text?: string;
+  title?: string;
+  warning?: string;
+}
+
+interface ChatSessionCreateResponse {
+  messages?: SessionMessage[];
+  session_id: string;
+  stored_session_id?: string | null;
+}
+
+interface ChatSessionResumeResponse {
+  messages?: SessionMessage[];
+  resumed?: string;
+  running?: boolean;
+  session_id: string;
+  session_key?: string;
+  status?: string;
+}
+
+interface ChatUiMessage {
+  id: string;
+  role: "assistant" | "system" | "user";
+  content: string;
+  attachments?: ChatImageAttachment[];
+  pending?: boolean;
+  error?: string;
+}
+
+interface ChatImageAttachment {
+  dataUrl: string;
+  id: string;
+  name: string;
+  size: number;
+  type: string;
+}
+
+function chatMessageId(prefix: ChatUiMessage["role"]): string {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
+function attachmentId(file: Pick<File, "name" | "size" | "type">): string {
+  return `img-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${file.name}-${file.size}-${file.type}`;
+}
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(reader.error ?? new Error(`Could not read ${file.name}`));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function filesToImageAttachments(files: Iterable<File>): Promise<ChatImageAttachment[]> {
+  const imageFiles = Array.from(files).filter(isImageAttachmentFile);
+  const attachments = await Promise.all(
+    imageFiles.map(async (file) => ({
+      dataUrl: await readFileAsDataUrl(file),
+      id: attachmentId(file),
+      name: file.name || "pasted-image.png",
+      size: file.size,
+      type: file.type || "image/*",
+    })),
+  );
+  return attachments;
+}
+
+function clipboardImageFiles(event: ReactClipboardEvent<HTMLTextAreaElement>): File[] {
+  const items = Array.from(event.clipboardData?.items ?? []);
+  return items
+    .filter((item) => item.kind === "file")
+    .map((item) => item.getAsFile())
+    .filter((file): file is File => !!file && isImageAttachmentFile(file));
+}
+
+function dropImageFiles(event: ReactDragEvent<HTMLElement>): File[] {
+  return Array.from(event.dataTransfer?.files ?? []).filter(isImageAttachmentFile);
+}
+
+function toChatUiMessages(messages: SessionMessage[] | undefined): ChatUiMessage[] {
+  return (messages ?? [])
+    .filter(
+      (message) =>
+        (message.role === "user" || message.role === "assistant") &&
+        typeof message.content === "string" &&
+        message.content.trim().length > 0,
+    )
+    .map((message, index) => ({
+      id: `${message.role}-${index}`,
+      role: message.role === "user" ? "user" : "assistant",
+      content: message.content ?? "",
+    }));
+}
+
+function projectPrimaryPath(project: ProjectInfo): string {
+  const direct = project.primary_path?.trim();
+  if (direct) return direct;
+  const primary = project.folders?.find((folder) => folder.is_primary && folder.path?.trim());
+  if (primary?.path) return primary.path.trim();
+  return project.folders?.find((folder) => folder.path?.trim())?.path.trim() ?? "";
+}
+
+function compactPathLabel(path: string): string {
+  const value = path.trim();
+  if (!value) return "default";
+  const parts = value.split(/[\\/]+/).filter(Boolean);
+  if (parts.length === 0) return value;
+  const leaf = parts.at(-1) ?? value;
+  return leaf.length > 24 ? `${leaf.slice(0, 21)}…` : leaf;
+}
+
+function isReconnectableGatewayError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /websocket closed|gateway not connected|connection failed/i.test(message);
+}
+
+function isAmbiguousSubmitDisconnect(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /websocket closed/i.test(message);
+}
+
 export default function ChatPage({ isActive = true }: { isActive?: boolean }) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const termRef = useRef<Terminal | null>(null);
   const fitRef = useRef<FitAddon | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
+  const chatComposerRef = useRef<HTMLTextAreaElement | null>(null);
+  const structuredChatBottomRef = useRef<HTMLDivElement | null>(null);
+  const slashPopoverRef = useRef<SlashPopoverHandle | null>(null);
+  const chatRuntimeSessionIdRef = useRef<string | null>(null);
+  const chatStoredSessionIdRef = useRef<string | null>(null);
+  const chatAssistantMessageIdRef = useRef<string | null>(null);
+  const chatSubmittingRef = useRef(false);
   // Exposed to the main metrics-sync effect so it can refit the terminal
   // the moment `isActive` flips back to true (display:none → display:flex
   // collapses the host's box, so ResizeObserver never fires on return).
@@ -136,12 +342,89 @@ export default function ChatPage({ isActive = true }: { isActive?: boolean }) {
   // is a dependency of the connect effect, so a fresh PTY spawns in place.
   const [sessionEnded, setSessionEnded] = useState(false);
   const [reconnectNonce, setReconnectNonce] = useState(0);
+  // Default to the embedded TUI because it owns the real chat composer.
+  const [viewMode, setViewMode] = useState<"chat" | "terminal">("terminal");
+  const [chatInput, setChatInput] = useState("");
+  const [chatImageAttachments, setChatImageAttachments] = useState<ChatImageAttachment[]>([]);
+  const [chatDropActive, setChatDropActive] = useState(false);
+  const [chatRuntimeSessionId, setChatRuntimeSessionId] = useState<string | null>(null);
+  const [chatStoredSessionId, setChatStoredSessionId] = useState<string | null>(null);
+  const [chatMessages, setChatMessages] = useState<ChatUiMessage[]>([]);
+  const [chatGatewayState, setChatGatewayState] = useState<ConnectionState>("idle");
+  const [chatSubmitting, setChatSubmitting] = useState(false);
+  const [chatComposerError, setChatComposerError] = useState<string | null>(null);
+  const chatGw = useMemo(() => new GatewayClient(), []);
+  const [sessionPanelWidth, setSessionPanelWidth] = useState<number>(() => {
+    try {
+      return (
+        parseStoredChatSidebarWidth(
+          localStorage.getItem(CHAT_SIDEBAR_WIDTH_STORAGE_KEY),
+        ) ??
+        parseStoredChatSidebarWidth(
+          localStorage.getItem(LEGACY_CHAT_SIDEBAR_WIDTH_STORAGE_KEY),
+        ) ??
+        CHAT_SIDEBAR_DEFAULT_WIDTH
+      );
+    } catch { return CHAT_SIDEBAR_DEFAULT_WIDTH; }
+  });
+  const handleSessionDragStart = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = sessionPanelWidth;
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+    function onMove(ev: MouseEvent) {
+      const next = clampChatSidebarWidth(startW + ev.clientX - startX);
+      setSessionPanelWidth(next);
+    }
+    function onUp(ev: MouseEvent) {
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+      const next = clampChatSidebarWidth(startW + ev.clientX - startX);
+      try {
+        localStorage.setItem(CHAT_SIDEBAR_WIDTH_STORAGE_KEY, String(next));
+      } catch { /* */ }
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    }
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+  }, [sessionPanelWidth]);
   const clearReconnectTimer = useCallback(() => {
     if (reconnectTimerRef.current) {
       clearTimeout(reconnectTimerRef.current);
       reconnectTimerRef.current = null;
     }
   }, []);
+
+  const resizeStructuredComposer = useCallback(() => {
+    const el = chatComposerRef.current;
+    if (!el) return;
+    const computed = window.getComputedStyle(el);
+    const lineHeight = Number.parseFloat(computed.lineHeight) || 20;
+    const paddingTop = Number.parseFloat(computed.paddingTop) || 0;
+    const paddingBottom = Number.parseFloat(computed.paddingBottom) || 0;
+    const maxHeight = lineHeight * CHAT_COMPOSER_MAX_LINES + paddingTop + paddingBottom;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, maxHeight)}px`;
+    el.style.overflowY = el.scrollHeight > maxHeight ? "auto" : "hidden";
+  }, []);
+
+  useEffect(() => {
+    resizeStructuredComposer();
+  }, [chatInput, resizeStructuredComposer]);
+
+  useEffect(() => {
+    if (!isActive || viewMode !== "chat") return;
+    const id = requestAnimationFrame(() => {
+      structuredChatBottomRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "end",
+      });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [chatMessages, isActive, viewMode]);
+
   const reconnect = useCallback(() => {
     forceFreshPtyRef.current = true;
     reconnectAttemptRef.current = 0;
@@ -150,10 +433,25 @@ export default function ChatPage({ isActive = true }: { isActive?: boolean }) {
     setBanner(null);
     setReconnectNonce((n) => n + 1);
   }, [clearReconnectTimer]);
+  const resetStructuredChat = useCallback((storedSessionId: string | null = null) => {
+    chatRuntimeSessionIdRef.current = null;
+    chatStoredSessionIdRef.current = storedSessionId;
+    chatAssistantMessageIdRef.current = null;
+    chatSubmittingRef.current = false;
+    setChatRuntimeSessionId(null);
+    setChatStoredSessionId(storedSessionId);
+    setChatMessages([]);
+    setChatInput("");
+    setChatImageAttachments([]);
+    setChatDropActive(false);
+    setChatSubmitting(false);
+    setChatComposerError(null);
+  }, []);
   const startFreshDashboardChat = useCallback(() => {
     const next = new URLSearchParams(searchParams);
 
     next.delete("resume");
+    resetStructuredChat(null);
     forceFreshPtyRef.current = true;
     reconnectAttemptRef.current = 0;
     clearReconnectTimer();
@@ -161,7 +459,7 @@ export default function ChatPage({ isActive = true }: { isActive?: boolean }) {
     setSessionEnded(false);
     setBanner(null);
     setReconnectNonce((n) => n + 1);
-  }, [clearReconnectTimer, searchParams, setSearchParams]);
+  }, [clearReconnectTimer, resetStructuredChat, searchParams, setSearchParams]);
   // Raw state for the mobile side-sheet + a derived value that force-
   // closes whenever the chat tab isn't active.  The *derived* value is
   // what side-effects (body-scroll lock, keydown listener, portal render)
@@ -192,7 +490,7 @@ export default function ChatPage({ isActive = true }: { isActive?: boolean }) {
       : false,
   );
 
-  const { theme } = useTheme();
+  const { theme, themeName } = useTheme();
   const terminalBg = theme.terminalBackground ?? "#000000";
   const terminalTheme = useMemo(
     () => ({ ...TERMINAL_THEME_STATIC, background: terminalBg }),
@@ -210,9 +508,32 @@ export default function ChatPage({ isActive = true }: { isActive?: boolean }) {
   // management profile. Changing it remounts the terminal (key below /
   // effect dep) so the user explicitly starts a fresh scoped session.
   const { profile: scopedProfile } = useProfileScope();
+  const [workspacePath, setWorkspacePath] = useState(() => {
+    if (typeof window === "undefined") return "";
+    try {
+      return localStorage.getItem(CHAT_WORKSPACE_PATH_STORAGE_KEY) ?? "";
+    } catch {
+      return "";
+    }
+  });
+  const [workspaceDraft, setWorkspaceDraft] = useState(workspacePath);
+  const [defaultWorkspacePath, setDefaultWorkspacePath] = useState("");
+  const [workspaceNotice, setWorkspaceNotice] = useState<string | null>(null);
+  const [workspaceToolbarOpen, setWorkspaceToolbarOpen] = useState(false);
+  const [projects, setProjects] = useState<ProjectInfo[]>([]);
+  const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
+  const [modelOpen, setModelOpen] = useState(false);
+  const [effectiveModel, setEffectiveModel] = useState("");
+  const [supportsReasoning, setSupportsReasoning] = useState(false);
+  const [modelRefreshKey, setModelRefreshKey] = useState(0);
+  const [modelNotice, setModelNotice] = useState<string | null>(null);
+  const [pendingReloadModel, setPendingReloadModel] = useState<string | null>(null);
+  const selectedWorkspacePath = workspacePath.trim();
+  const modelName = effectiveModel || "—";
+  const modelLabel = modelName.split("/").slice(-1)[0] ?? "—";
   const channel = useMemo(
-    () => generateChannelId(`${resumeParam ?? ""}\0${scopedProfile}`),
-    [resumeParam, scopedProfile],
+    () => generateChannelId(`${resumeParam ?? ""}\0${scopedProfile}\0${selectedWorkspacePath}`),
+    [resumeParam, scopedProfile, selectedWorkspacePath],
   );
   const titleScope = `${channel}\0${reconnectNonce}`;
   const sessionTitle =
@@ -221,6 +542,620 @@ export default function ChatPage({ isActive = true }: { isActive?: boolean }) {
     (title: string | null) => setSessionTitleState({ scope: titleScope, title }),
     [titleScope],
   );
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getDefaultCwd()
+      .then((result) => {
+        if (cancelled) return;
+        const cwd = String(result.cwd || "").trim();
+        setDefaultWorkspacePath(cwd);
+        if (!workspaceDraft.trim()) {
+          setWorkspaceDraft(cwd);
+        }
+      })
+      .catch(() => {
+        // Best-effort: the workspace input still accepts an explicit path.
+      });
+    return () => {
+      cancelled = true;
+    };
+    // Only seed the input from the server default on mount/profile boot. Once the
+    // user edits it, don't keep replacing their draft while they type.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const refreshEffectiveModel = useCallback(() => {
+    void api
+      .getModelInfo()
+      .then((r) => {
+        if (r?.model) setEffectiveModel(String(r.model));
+        setSupportsReasoning(!!r?.capabilities?.supports_reasoning);
+        setModelRefreshKey((k) => k + 1);
+      })
+      .catch(() => {
+        // Best-effort: keep the last known model label.
+      });
+  }, []);
+
+  useEffect(() => {
+    refreshEffectiveModel();
+  }, [refreshEffectiveModel, scopedProfile]);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getProjects(scopedProfile)
+      .then((result) => {
+        if (cancelled) return;
+        setProjects(result.projects ?? []);
+        setActiveProjectId(result.active_id ?? null);
+      })
+      .catch(() => {
+        if (!cancelled) setProjects([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [scopedProfile]);
+
+  const applyWorkspacePath = useCallback(() => {
+    const nextWorkspacePath = workspaceDraft.trim();
+    try {
+      if (nextWorkspacePath) {
+        localStorage.setItem(CHAT_WORKSPACE_PATH_STORAGE_KEY, nextWorkspacePath);
+      } else {
+        localStorage.removeItem(CHAT_WORKSPACE_PATH_STORAGE_KEY);
+      }
+    } catch {
+      // Ignore storage failures; the in-memory selection still applies.
+    }
+
+    setWorkspacePath(nextWorkspacePath);
+    resetStructuredChat(null);
+    forceFreshPtyRef.current = true;
+    reconnectAttemptRef.current = 0;
+    clearReconnectTimer();
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete("resume");
+      return next;
+    }, { replace: true });
+    setSessionEnded(false);
+    setBanner(null);
+    setWorkspaceNotice(
+      nextWorkspacePath
+        ? `Starting a new chat in ${nextWorkspacePath}`
+        : "Starting a new chat in the default workspace",
+    );
+    setReconnectNonce((n) => n + 1);
+  }, [clearReconnectTimer, resetStructuredChat, setSearchParams, workspaceDraft]);
+
+  const clearWorkspaceOverride = useCallback(() => {
+    setWorkspaceDraft(defaultWorkspacePath);
+    try {
+      localStorage.removeItem(CHAT_WORKSPACE_PATH_STORAGE_KEY);
+    } catch {
+      // Ignore storage failures; the in-memory selection still clears.
+    }
+    setWorkspacePath("");
+    setActiveProjectId(null);
+    void api.setActiveProject(null, scopedProfile).catch(() => undefined);
+    setWorkspaceNotice("Workspace override cleared; starting a new default chat");
+    resetStructuredChat(null);
+    forceFreshPtyRef.current = true;
+    reconnectAttemptRef.current = 0;
+    clearReconnectTimer();
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete("resume");
+      return next;
+    }, { replace: true });
+    setSessionEnded(false);
+    setBanner(null);
+    setReconnectNonce((n) => n + 1);
+  }, [clearReconnectTimer, defaultWorkspacePath, resetStructuredChat, scopedProfile, setSearchParams]);
+
+  const handleProjectSelect = useCallback(
+    (projectId: string) => {
+      if (!projectId) {
+        clearWorkspaceOverride();
+        return;
+      }
+
+      const project = projects.find((item) => item.id === projectId);
+      if (!project) return;
+      const nextWorkspacePath = projectPrimaryPath(project);
+      setActiveProjectId(project.id);
+      void api.setActiveProject(project.id, scopedProfile).catch(() => undefined);
+      if (!nextWorkspacePath) {
+        setWorkspaceNotice(`Project ${project.name} has no workspace path.`);
+        return;
+      }
+
+      setWorkspaceDraft(nextWorkspacePath);
+      try {
+        localStorage.setItem(CHAT_WORKSPACE_PATH_STORAGE_KEY, nextWorkspacePath);
+      } catch {
+        // Ignore storage failures; the in-memory selection still applies.
+      }
+      setWorkspacePath(nextWorkspacePath);
+      resetStructuredChat(null);
+      forceFreshPtyRef.current = true;
+      reconnectAttemptRef.current = 0;
+      clearReconnectTimer();
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("resume");
+        return next;
+      }, { replace: true });
+      setSessionEnded(false);
+      setBanner(null);
+      setWorkspaceNotice(`Starting a new chat in ${project.name}`);
+      setReconnectNonce((n) => n + 1);
+    },
+    [
+      clearReconnectTimer,
+      clearWorkspaceOverride,
+      projects,
+      resetStructuredChat,
+      scopedProfile,
+      setSearchParams,
+    ],
+  );
+
+  useEffect(() => {
+    chatRuntimeSessionIdRef.current = chatRuntimeSessionId;
+  }, [chatRuntimeSessionId]);
+
+  useEffect(() => {
+    chatStoredSessionIdRef.current = chatStoredSessionId;
+  }, [chatStoredSessionId]);
+
+  useEffect(() => {
+    const nextStoredSessionId = resumeParam ?? null;
+    if (nextStoredSessionId === chatStoredSessionIdRef.current) return;
+    resetStructuredChat(nextStoredSessionId);
+  }, [resetStructuredChat, resumeParam]);
+
+  const appendChatSystemMessage = useCallback((content: string) => {
+    setChatMessages((messages) => [
+      ...messages,
+      { id: chatMessageId("system"), role: "system", content },
+    ]);
+  }, []);
+
+  const ensureAssistantMessage = useCallback(() => {
+    let id = chatAssistantMessageIdRef.current;
+    if (id) return id;
+
+    id = chatMessageId("assistant");
+    chatAssistantMessageIdRef.current = id;
+    setChatMessages((messages) => [
+      ...messages,
+      { id, role: "assistant", content: "", pending: true },
+    ]);
+    return id;
+  }, []);
+
+  const handleChatGatewayEvent = useCallback(
+    (event: GatewayEvent<ChatGatewayPayload>) => {
+      const runtimeSessionId = chatRuntimeSessionIdRef.current;
+      if (event.session_id && event.session_id !== runtimeSessionId) {
+        return;
+      }
+
+      const payload = event.payload ?? {};
+
+      switch (event.type) {
+        case "message.start":
+          ensureAssistantMessage();
+          setChatSubmitting(true);
+          break;
+
+        case "message.delta": {
+          const eventText = payload.text ?? "";
+          if (!eventText) return;
+          const assistantId = ensureAssistantMessage();
+          setChatMessages((messages) =>
+            messages.map((message) =>
+              message.id === assistantId
+                ? { ...message, content: `${message.content}${eventText}`, pending: true }
+                : message,
+            ),
+          );
+          break;
+        }
+
+        case "message.complete": {
+          const assistantId = ensureAssistantMessage();
+          const eventText = payload.text ?? "";
+          const warning = payload.warning ? `\n\n${payload.warning}` : "";
+          setChatMessages((messages) =>
+            messages.map((message) =>
+              message.id === assistantId
+                ? {
+                    ...message,
+                    content: eventText ? `${eventText}${warning}` : message.content || warning.trim(),
+                    pending: false,
+                    error: payload.status === "error" ? "Hermes reported an error" : undefined,
+                  }
+                : message,
+            ),
+          );
+          chatAssistantMessageIdRef.current = null;
+          chatSubmittingRef.current = false;
+          setChatSubmitting(false);
+          break;
+        }
+
+        case "session.title":
+          if (
+            payload.session_id &&
+            payload.session_id === chatStoredSessionIdRef.current &&
+            payload.title
+          ) {
+            handleSessionTitleChange(normalizeSessionTitle(payload.title));
+          }
+          break;
+
+        case "error": {
+          const message = payload.message ?? "Hermes reported an error";
+          setChatMessages((messages) => [
+            ...messages,
+            { id: chatMessageId("system"), role: "system", content: message, error: message },
+          ]);
+          chatAssistantMessageIdRef.current = null;
+          chatSubmittingRef.current = false;
+          setChatSubmitting(false);
+          break;
+        }
+      }
+    },
+    [ensureAssistantMessage, handleSessionTitleChange],
+  );
+
+  useEffect(() => {
+    const offState = chatGw.onState(setChatGatewayState);
+    const offEvent = chatGw.onEvent((event) =>
+      handleChatGatewayEvent(event as GatewayEvent<ChatGatewayPayload>),
+    );
+
+    return () => {
+      offEvent();
+      offState();
+      chatGw.close();
+    };
+  }, [chatGw, handleChatGatewayEvent]);
+
+  const connectStructuredChat = useCallback(async () => {
+    await chatGw.connect();
+    return chatGw;
+  }, [chatGw]);
+
+  const requestStructuredSession = useCallback(
+    async <T,>(method: "session.create" | "session.resume", params: Record<string, unknown>) => {
+      const gw = await connectStructuredChat();
+      try {
+        return await gw.request<T>(method, params);
+      } catch (error) {
+        // Mobile Safari can close idle WebSockets while the keyboard/tab UI is
+        // transitioning. Create/resume happens before a prompt is submitted, so
+        // one reconnect+retry is safe and avoids surfacing a dead socket bubble.
+        if (!isReconnectableGatewayError(error)) throw error;
+        gw.close();
+        await gw.connect();
+        return gw.request<T>(method, params);
+      }
+    },
+    [connectStructuredChat],
+  );
+
+  const activateStructuredSession = useCallback(
+    (runtimeSessionId: string, storedSessionId: string | null) => {
+      chatRuntimeSessionIdRef.current = runtimeSessionId;
+      chatStoredSessionIdRef.current = storedSessionId;
+      setChatRuntimeSessionId(runtimeSessionId);
+      setChatStoredSessionId(storedSessionId);
+
+      if (storedSessionId) {
+        setSearchParams(
+          (prev) => {
+            const next = new URLSearchParams(prev);
+            next.set("resume", storedSessionId);
+            return next;
+          },
+          { replace: true },
+        );
+      }
+    },
+    [setSearchParams],
+  );
+
+  const ensureStructuredChatSession = useCallback(
+    async (preview: string) => {
+      const currentRuntimeSessionId = chatRuntimeSessionIdRef.current;
+      const gw = await connectStructuredChat();
+      if (currentRuntimeSessionId) {
+        return { gw, runtimeSessionId: currentRuntimeSessionId };
+      }
+
+      const storedSessionId = chatStoredSessionIdRef.current;
+      if (storedSessionId) {
+        const resumed = await requestStructuredSession<ChatSessionResumeResponse>("session.resume", {
+          cols: 96,
+          profile: scopedProfile,
+          session_id: storedSessionId,
+          source: "dashboard",
+        });
+        activateStructuredSession(
+          resumed.session_id,
+          resumed.resumed ?? resumed.session_key ?? storedSessionId,
+        );
+        setChatMessages((current) =>
+          mergeSessionMessagesPreservingLocal(toChatUiMessages(resumed.messages), current),
+        );
+        return { gw, runtimeSessionId: resumed.session_id };
+      }
+
+      const createParams: Record<string, unknown> = {
+        cols: 96,
+        profile: scopedProfile,
+        source: "dashboard",
+        title: preview.slice(0, 80),
+      };
+      if (selectedWorkspacePath) {
+        createParams.cwd = selectedWorkspacePath;
+      }
+      const created = await requestStructuredSession<ChatSessionCreateResponse>(
+        "session.create",
+        createParams,
+      );
+      const nextStoredSessionId = created.stored_session_id ?? null;
+      activateStructuredSession(created.session_id, nextStoredSessionId);
+      setChatMessages((current) =>
+        mergeSessionMessagesPreservingLocal(toChatUiMessages(created.messages), current),
+      );
+      return { gw, runtimeSessionId: created.session_id };
+    },
+    [
+      activateStructuredSession,
+      connectStructuredChat,
+      requestStructuredSession,
+      scopedProfile,
+      selectedWorkspacePath,
+    ],
+  );
+
+  const submitRuntimePrompt = useCallback(
+    async (
+      gw: GatewayClient,
+      runtimeSessionId: string,
+      promptText: string,
+      options: { appendLocal?: boolean; attachments?: ChatImageAttachment[] } = {},
+    ) => {
+      if (options.appendLocal !== false) {
+        setChatMessages((messages) => [
+          ...messages,
+          {
+            id: chatMessageId("user"),
+            role: "user",
+            content: promptText,
+            attachments: options.attachments,
+          },
+        ]);
+      }
+      setChatSubmitting(true);
+      chatSubmittingRef.current = true;
+      await gw.request("prompt.submit", { session_id: runtimeSessionId, text: promptText });
+    },
+    [],
+  );
+
+  const attachImagesToRuntimeSession = useCallback(
+    async (
+      gw: GatewayClient,
+      runtimeSessionId: string,
+      attachments: ChatImageAttachment[],
+    ) => {
+      for (const attachment of attachments) {
+        await gw.request("image.attach_bytes", {
+          content_base64: attachment.dataUrl,
+          filename: attachment.name,
+          session_id: runtimeSessionId,
+        });
+      }
+    },
+    [],
+  );
+
+  const recoverStructuredChatAfterAcceptedSubmit = useCallback(async () => {
+    // If the socket closes after the backend accepted prompt.submit but before
+    // the ack reaches the browser, retrying would duplicate the user's prompt.
+    // Reattach the runtime session instead and keep the visible turn pending.
+    ensureAssistantMessage();
+    const storedSessionId = chatStoredSessionIdRef.current;
+    if (!storedSessionId) return;
+
+    try {
+      const resumed = await requestStructuredSession<ChatSessionResumeResponse>("session.resume", {
+        cols: 96,
+        profile: scopedProfile,
+        session_id: storedSessionId,
+        source: "dashboard",
+      });
+      activateStructuredSession(
+        resumed.session_id,
+        resumed.resumed ?? resumed.session_key ?? storedSessionId,
+      );
+      const uiMessages = toChatUiMessages(resumed.messages);
+      if (uiMessages.length > 0) {
+        setChatMessages((current) =>
+          uiMessages.length >= current.length ? uiMessages : current,
+        );
+      }
+      if (resumed.running || resumed.status === "streaming") {
+        ensureAssistantMessage();
+        chatSubmittingRef.current = true;
+        setChatSubmitting(true);
+      }
+    } catch {
+      // Best-effort: the pending bubble remains, and the session list/message
+      // polling catches the completed transcript once the backend persists it.
+    }
+  }, [activateStructuredSession, ensureAssistantMessage, requestStructuredSession, scopedProfile]);
+
+  const submitStructuredChat = useCallback(async () => {
+    const attachments = chatImageAttachments;
+    const promptText = composePromptForSubmit(chatInput, attachments.length);
+    if ((!promptText && attachments.length === 0) || chatSubmittingRef.current) return;
+    const isSlashCommand = promptText.startsWith("/") && attachments.length === 0;
+
+    chatSubmittingRef.current = true;
+    setChatInput("");
+    setChatImageAttachments([]);
+    setChatComposerError(null);
+    setChatSubmitting(true);
+    if (!isSlashCommand) {
+      setChatMessages((messages) => [
+        ...messages,
+        {
+          id: chatMessageId("user"),
+          role: "user",
+          content: promptText,
+          attachments,
+        },
+      ]);
+    }
+
+    try {
+      const { gw, runtimeSessionId } = await ensureStructuredChatSession(promptText);
+      if (isSlashCommand) {
+        await executeSlash({
+          command: promptText,
+          sessionId: runtimeSessionId,
+          gw,
+          callbacks: {
+            sys: appendChatSystemMessage,
+            send: (message) => submitRuntimePrompt(gw, runtimeSessionId, message),
+          },
+        });
+        if (!chatAssistantMessageIdRef.current) {
+          chatSubmittingRef.current = false;
+          setChatSubmitting(false);
+        }
+        return;
+      }
+
+      if (attachments.length > 0) {
+        await attachImagesToRuntimeSession(gw, runtimeSessionId, attachments);
+      }
+      await submitRuntimePrompt(gw, runtimeSessionId, promptText, {
+        appendLocal: false,
+      });
+    } catch (error) {
+      if (isAmbiguousSubmitDisconnect(error) && chatRuntimeSessionIdRef.current) {
+        await recoverStructuredChatAfterAcceptedSubmit();
+        return;
+      }
+
+      const message = error instanceof Error ? error.message : String(error);
+      chatSubmittingRef.current = false;
+      chatAssistantMessageIdRef.current = null;
+      setChatSubmitting(false);
+      setChatComposerError(message);
+      setChatInput(promptText);
+      setChatImageAttachments(attachments);
+      setChatMessages((messages) => [
+        ...messages,
+        { id: chatMessageId("system"), role: "system", content: message, error: message },
+      ]);
+    }
+  }, [
+    appendChatSystemMessage,
+    attachImagesToRuntimeSession,
+    chatImageAttachments,
+    chatInput,
+    ensureStructuredChatSession,
+    recoverStructuredChatAfterAcceptedSubmit,
+    submitRuntimePrompt,
+  ]);
+
+  const handleStructuredChatKeyDown = useCallback(
+    (event: ReactKeyboardEvent<HTMLTextAreaElement>) => {
+      if (slashPopoverRef.current?.handleKey(event)) return;
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        void submitStructuredChat();
+      }
+    },
+    [submitStructuredChat],
+  );
+
+  const addStructuredChatImages = useCallback(async (files: File[]) => {
+    if (files.length === 0) return;
+    try {
+      const attachments = await filesToImageAttachments(files);
+      if (attachments.length === 0) return;
+      setChatImageAttachments((current) => [...current, ...attachments]);
+      setChatComposerError(null);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      setChatComposerError(message || "Could not attach image");
+    }
+  }, []);
+
+  const handleStructuredChatPaste = useCallback(
+    (event: ReactClipboardEvent<HTMLTextAreaElement>) => {
+      const files = clipboardImageFiles(event);
+      if (files.length === 0) return;
+      event.preventDefault();
+      void addStructuredChatImages(files);
+    },
+    [addStructuredChatImages],
+  );
+
+  const handleStructuredChatDrop = useCallback(
+    (event: ReactDragEvent<HTMLElement>) => {
+      const files = dropImageFiles(event);
+      setChatDropActive(false);
+      if (files.length === 0) return;
+      event.preventDefault();
+      void addStructuredChatImages(files);
+    },
+    [addStructuredChatImages],
+  );
+
+  const removeStructuredChatImage = useCallback((id: string) => {
+    setChatImageAttachments((current) => current.filter((item) => item.id !== id));
+  }, []);
+
+  const selectViewMode = useCallback(
+    (mode: "chat" | "terminal") => {
+      if (mode !== viewMode) {
+        // iOS only opens the software keyboard from a trusted user gesture.
+        // The old delayed focus effect ran after React committed the tab swap,
+        // which refit xterm but missed Safari's activation window. Force the
+        // tab content visible synchronously, then focus in the same tap handler.
+        flushSync(() => setViewMode(mode));
+      }
+
+      if (mode === "terminal") {
+        syncMetricsRef.current?.();
+        termRef.current?.focus();
+      } else {
+        chatComposerRef.current?.focus();
+      }
+    },
+    [viewMode],
+  );
+
+  const focusTerminalFromPointer = useCallback(() => {
+    if (viewMode === "terminal") {
+      termRef.current?.focus();
+    }
+  }, [viewMode]);
 
   useEffect(() => {
     if (!isActive) {
@@ -320,22 +1255,40 @@ export default function ChatPage({ isActive = true }: { isActive?: boolean }) {
       return;
     }
     setEnd(
-      <Button
-        ghost
-        onClick={() => setMobilePanelOpenRaw(true)}
-        aria-expanded={mobilePanelOpen}
-        aria-controls="chat-side-panel"
-        className={cn(
-          "shrink-0 rounded border border-current/20",
-          "px-2 py-1 text-xs font-medium tracking-wide",
-          "text-text-secondary hover:text-midground hover:bg-midground/5",
-        )}
-      >
-        <span className="inline-flex items-center gap-1.5">
-          <PanelRight className="h-3 w-3 shrink-0" />
-          {modelToolsLabel}
-        </span>
-      </Button>,
+      <div className="flex items-center gap-1.5">
+        <Button
+          ghost
+          onClick={() => setMobilePanelOpenRaw(true)}
+          aria-expanded={mobilePanelOpen}
+          aria-controls="chat-side-panel"
+          className={cn(
+            "shrink-0 rounded border border-white/10",
+            "px-2 py-1 text-xs font-medium tracking-wide",
+            "text-text-secondary hover:text-midground hover:bg-midground/5",
+          )}
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <MessageSquare className="h-3 w-3 shrink-0" />
+            Sessions
+          </span>
+        </Button>
+        <Button
+          ghost
+          onClick={() => setMobilePanelOpenRaw(true)}
+          aria-expanded={mobilePanelOpen}
+          aria-controls="chat-side-panel"
+          className={cn(
+            "shrink-0 rounded border border-white/10",
+            "px-2 py-1 text-xs font-medium tracking-wide",
+            "text-text-secondary hover:text-midground hover:bg-midground/5",
+          )}
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <PanelRight className="h-3 w-3 shrink-0" />
+            {modelToolsLabel}
+          </span>
+        </Button>
+      </div>,
     );
     return () => setEnd(null);
   }, [isActive, narrow, mobilePanelOpen, modelToolsLabel, setEnd]);
@@ -376,8 +1329,10 @@ export default function ChatPage({ isActive = true }: { isActive?: boolean }) {
     const term = new Terminal({
       allowProposedApi: true,
       cursorBlink: true,
-      fontFamily:
-        "'JetBrains Mono', 'Cascadia Mono', 'Fira Code', 'MesloLGS NF', 'Source Code Pro', Menlo, Consolas, 'DejaVu Sans Mono', monospace",
+      fontFamily: readThemeFontVar(
+        "--theme-font-mono",
+        TERMINAL_FONT_FAMILY_FALLBACK,
+      ),
       fontSize: terminalFontSizeForWidth(tierW0),
       lineHeight: terminalLineHeightForWidth(tierW0),
       letterSpacing: 0,
@@ -673,6 +1628,7 @@ export default function ChatPage({ isActive = true }: { isActive?: boolean }) {
       const params: Record<string, string> = { channel };
       if (resumeParam) params.resume = resumeParam;
       if (forceFresh) params.fresh = "1";
+      if (selectedWorkspacePath) params.cwd = selectedWorkspacePath;
       // Profile-scoped chat: the PTY child gets HERMES_HOME pointed at the
       // selected profile, so the conversation runs with that profile's model,
       // skills, memory, and sessions (see web_server._resolve_chat_argv).
@@ -849,7 +1805,14 @@ export default function ChatPage({ isActive = true }: { isActive?: boolean }) {
         copyResetRef.current = null;
       }
     };
-  }, [channel, clearReconnectTimer, resumeParam, scopedProfile, reconnectNonce]);
+  }, [
+    channel,
+    clearReconnectTimer,
+    resumeParam,
+    scopedProfile,
+    selectedWorkspacePath,
+    reconnectNonce,
+  ]);
 
   // When the user returns to the chat tab (isActive: false → true), the
   // terminal host just transitioned from display:none to display:flex.
@@ -885,7 +1848,7 @@ export default function ChatPage({ isActive = true }: { isActive?: boolean }) {
           active !== document.body &&
           host !== null &&
           !host.contains(active);
-        if (!focusIsElsewhereInChatPage) {
+        if (viewMode === "terminal" && !focusIsElsewhereInChatPage) {
           termRef.current?.focus();
         }
       });
@@ -894,15 +1857,44 @@ export default function ChatPage({ isActive = true }: { isActive?: boolean }) {
       if (raf1) cancelAnimationFrame(raf1);
       if (raf2) cancelAnimationFrame(raf2);
     };
-  }, [isActive]);
+  }, [isActive, viewMode]);
 
-  // Keep the live xterm theme in sync when the active theme's terminal
-  // background changes (e.g. user switches to a custom YAML theme mid-session).
+  useEffect(() => {
+    if (!isActive || viewMode !== "chat") return;
+    const id = requestAnimationFrame(() => chatComposerRef.current?.focus());
+    return () => cancelAnimationFrame(id);
+  }, [isActive, viewMode]);
+
+  // When switching back to terminal mode the host had display:none so
+  // ResizeObserver never fired.  Force a refit + refocus after two rAFs.
+  useEffect(() => {
+    if (viewMode !== "terminal") return;
+    let r1 = 0;
+    let r2 = 0;
+    r1 = requestAnimationFrame(() => {
+      r1 = 0;
+      r2 = requestAnimationFrame(() => {
+        r2 = 0;
+        syncMetricsRef.current?.();
+        termRef.current?.focus();
+      });
+    });
+    return () => {
+      if (r1) cancelAnimationFrame(r1);
+      if (r2) cancelAnimationFrame(r2);
+    };
+  }, [viewMode]);
+
+  // Keep the live xterm theme in sync when the active theme changes.
   useEffect(() => {
     const term = termRef.current;
     if (!term) return;
     term.options.theme = { ...TERMINAL_THEME_STATIC, background: terminalBg };
-  }, [terminalBg]);
+    term.options.fontFamily = readThemeFontVar(
+      "--theme-font-mono",
+      TERMINAL_FONT_FAMILY_FALLBACK,
+    );
+  }, [terminalBg, themeName]);
 
   // Layout:
   //   outer flex column — sits inside the dashboard's content area
@@ -931,7 +1923,7 @@ export default function ChatPage({ isActive = true }: { isActive?: boolean }) {
             aria-label={t.app.closeModelTools}
             onClick={closeMobilePanel}
             className={cn(
-              "fixed inset-0 z-[55] p-0 block",
+              "fixed inset-0 z-[55] block rounded-none p-0",
               "bg-black/60 backdrop-blur-sm",
             )}
           />
@@ -942,8 +1934,9 @@ export default function ChatPage({ isActive = true }: { isActive?: boolean }) {
           role="complementary"
           aria-label={modelToolsLabel}
           className={cn(
-            "font-mondwest fixed top-0 right-0 z-[60] flex h-dvh max-h-dvh w-64 min-w-0 flex-col antialiased",
-            "border-l border-current/20 text-midground",
+            "fixed top-0 right-0 z-[60] flex h-dvh max-h-dvh w-72 min-w-0 flex-col antialiased",
+            "rounded-l-[20px] [font-family:var(--theme-font-sans)]",
+            "border-l border-white/10 text-midground",
             "bg-background-base/95 backdrop-blur-sm",
             "transition-transform duration-200 ease-out",
             "[background:var(--component-sidebar-background)]",
@@ -956,25 +1949,24 @@ export default function ChatPage({ isActive = true }: { isActive?: boolean }) {
         >
           <div
             className={cn(
-              "flex h-14 shrink-0 items-center justify-between gap-2 border-b border-current/20 px-5",
+              "flex h-14 shrink-0 items-center justify-between gap-2 border-b border-white/10 px-5",
             )}
           >
-            <Typography
-              mondwest
-              className="text-display font-bold text-[1.125rem] leading-[0.95] tracking-[0.0525rem] text-midground"
+            <div
+              className="font-semibold text-[1.125rem] leading-[0.95] tracking-normal text-midground"
               style={{ mixBlendMode: "plus-lighter" }}
             >
               {t.app.modelToolsSheetTitle}
               <br />
               {t.app.modelToolsSheetSubtitle}
-            </Typography>
+            </div>
 
             <Button
               ghost
               size="icon"
               onClick={closeMobilePanel}
               aria-label={t.app.closeModelTools}
-              className="text-text-secondary hover:text-midground"
+              className="rounded-xl text-text-secondary hover:text-midground"
             >
               <X />
             </Button>
@@ -983,23 +1975,26 @@ export default function ChatPage({ isActive = true }: { isActive?: boolean }) {
           <div
             className={cn(
               "min-h-0 flex-1 overflow-y-auto overflow-x-hidden",
-              "border-t border-current/10",
+              "border-t border-white/10",
             )}
           >
-            <div className="border-b border-current/10 px-1 py-2">
+            <div className="border-b border-white/10 px-1 py-2">
+              <ChatSessionList
+                activeSessionId={resumeParam}
+                profile={scopedProfile}
+                onPicked={closeMobilePanel}
+                onNewChat={startFreshDashboardChat}
+              />
+            </div>
+            <div className="px-1 py-2">
               <ChatSidebar
                 channel={channel}
                 profile={scopedProfile}
+                className="h-auto"
                 onDashboardNewSessionRequest={startFreshDashboardChat}
                 onSessionTitleChange={handleSessionTitleChange}
               />
             </div>
-            <ChatSessionList
-              activeSessionId={resumeParam}
-              profile={scopedProfile}
-              onPicked={closeMobilePanel}
-              onNewChat={startFreshDashboardChat}
-            />
           </div>
         </div>
       </>,
@@ -1007,84 +2002,72 @@ export default function ChatPage({ isActive = true }: { isActive?: boolean }) {
     );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2">
+    <div className="flex h-full min-h-0 flex-1 flex-col gap-2 [font-family:var(--theme-font-sans)]">
       <PluginSlot name="chat:top" />
       {mobileModelToolsPortal}
+      {modelOpen && (
+        <ModelPickerDialog
+          loader={api.getModelOptions}
+          alwaysGlobal
+          onApply={async ({ provider, model, confirmExpensiveModel }) => {
+            setModelNotice(null);
+            setWorkspaceNotice(null);
+            setPendingReloadModel(null);
+            const result = await api.setModelAssignment({
+              confirm_expensive_model: confirmExpensiveModel,
+              scope: "main",
+              provider,
+              model,
+            });
+            if (!result.confirm_required) {
+              refreshEffectiveModel();
+              setPendingReloadModel(model.split("/").slice(-1)[0]);
+            }
+            return result;
+          }}
+          onClose={() => {
+            setModelOpen(false);
+            refreshEffectiveModel();
+          }}
+        />
+      )}
+      <ModelReloadConfirm
+        model={pendingReloadModel}
+        onCancel={() => {
+          const m = pendingReloadModel;
+          setPendingReloadModel(null);
+          setModelNotice(
+            `Model set to ${m}. Start a new chat or reload to apply it.`,
+          );
+        }}
+      />
 
       {banner && (
-        <div className="border border-warning/50 bg-warning/10 text-warning px-3 py-2 text-xs tracking-wide">
+        <div className="rounded-xl border border-[#FFD60A]/40 bg-[#FFD60A]/10 px-3 py-2 text-xs tracking-normal text-[#FFD60A]">
           {banner}
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1 flex-col gap-2 lg:flex-row lg:gap-3">
-        <div
-          className={cn(
-            "relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg",
-            "p-2 sm:p-3",
-          )}
-          style={{
-            backgroundColor: terminalBg,
-            boxShadow: "0 8px 32px rgba(0, 0, 0, 0.4)",
-          }}
-        >
-          <div
-            ref={hostRef}
-            className="hermes-chat-xterm-host min-h-0 min-w-0 flex-1"
-          />
-
-          {/* NS-504: the agent process exited (e.g. `/exit` or a new session).
-              Offer an in-place restart so the user never has to refresh the
-              whole page to get a working chat back. */}
-          {sessionEnded && (
-            <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-black/60 backdrop-blur-sm">
-              <div className="text-sm tracking-wide text-white/80">
-                Session ended.
-              </div>
-              <Button
-                onClick={reconnect}
-                prefix={<RotateCcw className="h-4 w-4" />}
-                aria-label="Start a new chat session"
-              >
-                Start new session
-              </Button>
-            </div>
-          )}
-
-          <Button
-            ghost
-            onClick={handleCopyLast}
-            title="Copy last assistant response as raw markdown"
-            aria-label="Copy last assistant response"
-            className={cn(
-              "absolute z-10",
-              "normal-case tracking-normal font-normal",
-              "rounded border border-current/30",
-              "bg-black/20 backdrop-blur-sm",
-              "opacity-70 hover:opacity-100 hover:border-current/60",
-              "transition-opacity duration-150",
-              "bottom-2 right-2 px-2 py-1 text-xs sm:bottom-3 sm:right-3 sm:px-2.5 sm:py-1.5",
-              "lg:bottom-4 lg:right-4",
-            )}
-            style={{ color: TERMINAL_THEME_STATIC.foreground }}
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <Copy className="h-3 w-3 shrink-0" />
-              <span className="hidden min-[400px]:inline tracking-wide">
-                {copyState === "copied" ? "copied" : "copy last response"}
-              </span>
-            </span>
-          </Button>
-        </div>
-
+      {/* Main row: left session sidebar (lg+) + center content */}
+      <div className="flex min-h-0 flex-1 gap-3 overflow-hidden">
+        {/* LEFT SIDEBAR — session list + model picker, hidden on narrow */}
         {!narrow && (
           <div
             id="chat-side-panel"
             role="complementary"
             aria-label={modelToolsLabel}
-            className="flex min-h-0 shrink-0 flex-col gap-3 overflow-hidden lg:h-full lg:w-60"
+            className="relative flex min-h-0 shrink-0 flex-col gap-2 overflow-hidden rounded-[20px]"
+            style={{ width: sessionPanelWidth, ...getGlassSidebarStyle(themeName) }}
           >
-            {/* Model picker — keeps the rail thin. */}
+            {/* Session switcher fills available height */}
+            <div className="min-h-0 flex-1 overflow-hidden">
+              <ChatSessionList
+                activeSessionId={resumeParam}
+                profile={scopedProfile}
+                onNewChat={startFreshDashboardChat}
+              />
+            </div>
+            {/* Model picker pinned to bottom */}
             <div className="shrink-0">
               <ChatSidebar
                 channel={channel}
@@ -1093,19 +2076,441 @@ export default function ChatPage({ isActive = true }: { isActive?: boolean }) {
                 onSessionTitleChange={handleSessionTitleChange}
               />
             </div>
-
-            {/* Session switcher fills the remaining height below the model box. */}
-            <div className="min-h-0 flex-1 overflow-hidden">
-              <ChatSessionList
-                activeSessionId={resumeParam}
-                profile={scopedProfile}
-                onNewChat={startFreshDashboardChat}
-              />
-            </div>
+            {/* Drag-resize handle — right edge */}
+            <div
+              className="absolute bottom-0 right-0 top-0 z-10 w-1 cursor-col-resize rounded-r-[20px] transition-colors duration-100 hover:bg-primary/30 active:bg-primary/50"
+              onMouseDown={handleSessionDragStart}
+              aria-hidden
+            />
           </div>
         )}
+
+        {/* CENTER: tab bar + chat thread / terminal */}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-hidden">
+          {/* Tab bar */}
+          <div className="flex shrink-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="inline-flex w-fit items-center rounded-xl bg-muted/40 p-0.5">
+              {(["chat", "terminal"] as const).map((mode) => (
+                <button
+                  key={mode}
+                  onClick={() => selectViewMode(mode)}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-xs font-medium transition-colors duration-150",
+                    viewMode === mode
+                      ? "bg-background text-foreground shadow-sm"
+                      : "text-text-secondary hover:text-foreground",
+                  )}
+                >
+                  {mode === "chat" ? (
+                    <MessageSquare className="h-3 w-3 shrink-0" />
+                  ) : (
+                    <SquareTerminal className="h-3 w-3 shrink-0" />
+                  )}
+                  {mode === "chat" ? "Chat" : "Terminal"}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {(workspaceNotice || modelNotice) && (
+            <div className="rounded-xl border border-white/10 bg-background/55 px-3 py-1.5 text-xs text-text-secondary">
+              {workspaceNotice || modelNotice}
+            </div>
+          )}
+
+          {/* Chat thread — visible in 'chat' mode */}
+          <div
+            className={cn(
+              "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-[20px] border border-border/30 bg-background/60 [font-family:var(--theme-font-sans)]",
+              viewMode !== "chat" && "hidden",
+            )}
+          >
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+              {chatMessages.length > 0 ? (
+                <div className="flex h-full flex-col overflow-y-auto px-4 py-4 gap-4 scroll-smooth">
+                  {chatMessages.map((message) => (
+                    <StructuredChatBubble key={message.id} message={message} />
+                  ))}
+                  <div ref={structuredChatBottomRef} className="h-px shrink-0" />
+                </div>
+              ) : (
+                <ChatThread
+                  sessionId={chatStoredSessionId ?? resumeParam}
+                  profile={scopedProfile}
+                  className="min-h-0 flex-1"
+                />
+              )}
+            </div>
+
+            <form
+              className={cn(
+                "relative shrink-0 border-t border-border/40 bg-background/80 p-3",
+                chatDropActive && "bg-primary/10",
+              )}
+              onDragEnter={(event) => {
+                if (dropImageFiles(event).length > 0) setChatDropActive(true);
+              }}
+              onDragOver={(event) => {
+                if (dropImageFiles(event).length > 0) {
+                  event.preventDefault();
+                  event.dataTransfer.dropEffect = "copy";
+                  setChatDropActive(true);
+                }
+              }}
+              onDragLeave={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                  setChatDropActive(false);
+                }
+              }}
+              onDrop={handleStructuredChatDrop}
+              onSubmit={(event) => {
+                event.preventDefault();
+                void submitStructuredChat();
+              }}
+            >
+              <div className="mb-2 rounded-[18px] border border-border/50 bg-card/60 p-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Button
+                    type="button"
+                    size="sm"
+                    outlined
+                    onClick={() => setWorkspaceToolbarOpen((open) => !open)}
+                    aria-expanded={workspaceToolbarOpen}
+                    className="h-8 rounded-xl normal-case tracking-normal"
+                    title={selectedWorkspacePath || defaultWorkspacePath || "Default workspace"}
+                  >
+                    <span className="inline-flex min-w-0 items-center gap-1.5">
+                      <FolderOpen className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">
+                        {compactPathLabel(selectedWorkspacePath || defaultWorkspacePath)}
+                      </span>
+                      <ChevronDown
+                        className={cn(
+                          "h-3.5 w-3.5 shrink-0 transition-transform duration-150",
+                          workspaceToolbarOpen && "rotate-180",
+                        )}
+                      />
+                    </span>
+                  </Button>
+
+                  <label className="relative inline-flex h-8 min-w-[9.5rem] items-center rounded-xl border border-border/60 bg-background/70 px-2 text-xs text-text-secondary">
+                    <FolderOpen className="mr-1.5 h-3.5 w-3.5 shrink-0" />
+                    <select
+                      value={activeProjectId ?? ""}
+                      onChange={(event) => handleProjectSelect(event.target.value)}
+                      className="min-w-0 flex-1 bg-transparent text-foreground outline-none"
+                      aria-label="Project"
+                    >
+                      <option value="">Projects</option>
+                      {projects
+                        .filter((project) => !project.archived)
+                        .map((project) => (
+                          <option key={project.id} value={project.id}>
+                            {project.name}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+
+                  <Button
+                    type="button"
+                    size="sm"
+                    outlined
+                    onClick={() => setModelOpen(true)}
+                    className="h-8 max-w-[16rem] rounded-xl normal-case tracking-normal"
+                    title={modelName === "—" ? "Switch model" : modelName}
+                  >
+                    <span className="inline-flex min-w-0 items-center gap-1.5">
+                      <Bot className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">{modelLabel}</span>
+                    </span>
+                  </Button>
+
+                  {supportsReasoning ? (
+                    <div className="min-w-[12rem] rounded-xl border border-border/60 bg-background/70">
+                      <ReasoningPicker
+                        currentModel={modelName}
+                        refreshKey={modelRefreshKey}
+                        onChanged={(effort) => {
+                          setWorkspaceNotice(null);
+                          setModelNotice(
+                            `Reasoning effort set to ${effort}. Start a new chat or reload to apply it.`,
+                          );
+                        }}
+                      />
+                    </div>
+                  ) : (
+                    <div className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-border/60 bg-background/70 px-2 text-xs text-text-tertiary">
+                      <Brain className="h-3.5 w-3.5" />
+                      reasoning n/a
+                    </div>
+                  )}
+                </div>
+
+                <div
+                  className={cn(
+                    "grid transition-[grid-template-rows,opacity] duration-200 ease-out",
+                    workspaceToolbarOpen
+                      ? "grid-rows-[1fr] opacity-100"
+                      : "grid-rows-[0fr] opacity-0",
+                  )}
+                >
+                  <div className="min-h-0 overflow-hidden">
+                    <div className="mt-2 flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
+                      <Input
+                        value={workspaceDraft}
+                        onChange={(event) => setWorkspaceDraft(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            applyWorkspacePath();
+                          }
+                        }}
+                        aria-label="Workspace path"
+                        placeholder={defaultWorkspacePath || "Workspace path"}
+                        title={selectedWorkspacePath || defaultWorkspacePath || "Workspace path"}
+                        className="h-8 min-w-0 flex-1 font-mono text-xs"
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        outlined
+                        className="h-8 shrink-0 uppercase"
+                        onClick={applyWorkspacePath}
+                      >
+                        Apply
+                      </Button>
+                      {selectedWorkspacePath && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          ghost
+                          className="h-8 shrink-0 uppercase text-text-secondary"
+                          onClick={clearWorkspaceOverride}
+                        >
+                          Clear
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <SlashPopover
+                ref={slashPopoverRef}
+                input={chatInput}
+                gw={chatGatewayState === "open" ? chatGw : null}
+                onApply={setChatInput}
+              />
+              <div
+                className={cn(
+                  "flex flex-col gap-2 rounded-[20px] border border-border/60 bg-card/80 p-2 shadow-sm",
+                  chatDropActive && "border-primary/70 ring-2 ring-primary/20",
+                )}
+              >
+                {chatImageAttachments.length > 0 && (
+                  <div className="flex flex-wrap gap-2 px-1 pt-1">
+                    {chatImageAttachments.map((attachment) => (
+                      <div
+                        key={attachment.id}
+                        className="group relative h-20 w-24 overflow-hidden rounded-xl border border-border/70 bg-background/60"
+                        title={attachment.name}
+                      >
+                        <img
+                          src={attachment.dataUrl}
+                          alt={attachment.name}
+                          className="h-full w-full object-cover"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => removeStructuredChatImage(attachment.id)}
+                          className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-background/90 text-foreground opacity-90 shadow-sm transition hover:bg-destructive hover:text-destructive-foreground"
+                          aria-label={`Remove ${attachment.name}`}
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                        <div className="absolute inset-x-0 bottom-0 truncate bg-background/85 px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                          {attachment.name || "image"}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {chatDropActive && (
+                  <div className="mx-1 rounded-xl border border-dashed border-primary/60 bg-primary/10 px-3 py-2 text-xs text-primary">
+                    Drop image to attach it to the next message.
+                  </div>
+                )}
+                <div className="flex items-end gap-2">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] border border-border/60 bg-background/55 text-muted-foreground">
+                    <ImagePlus className="h-4 w-4" />
+                  </div>
+                <textarea
+                  ref={chatComposerRef}
+                  value={chatInput}
+                  onChange={(event) => setChatInput(event.target.value)}
+                  onKeyDown={handleStructuredChatKeyDown}
+                  onPaste={handleStructuredChatPaste}
+                  onInput={resizeStructuredComposer}
+                  rows={1}
+                  placeholder="Ask Hermes... paste or drop images"
+                  className={cn(
+                    "min-h-10 max-h-[13.5rem] flex-1 resize-y bg-transparent px-2 py-2 text-sm leading-5 outline-none",
+                    "placeholder:text-text-tertiary [font-family:var(--theme-font-sans)]",
+                  )}
+                  disabled={chatSubmitting}
+                />
+                <Button
+                  size="icon"
+                  type="submit"
+                  disabled={!composePromptForSubmit(chatInput, chatImageAttachments.length) || chatSubmitting}
+                  aria-label="Send message"
+                  className="rounded-[16px]"
+                >
+                  {chatSubmitting ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <SendHorizontal className="h-4 w-4" />
+                  )}
+                </Button>
+                </div>
+              </div>
+              {chatComposerError && (
+                <div className="mt-2 text-xs text-[#FF453A]">{chatComposerError}</div>
+              )}
+            </form>
+          </div>
+
+          {/* Terminal — always mounted so PTY stays alive, CSS-hidden in chat mode */}
+          <div
+            className={cn(
+              "relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-[20px]",
+              "p-2 sm:p-3",
+              viewMode !== "terminal" && "hidden",
+            )}
+            onPointerDown={focusTerminalFromPointer}
+            style={{
+              backgroundColor: terminalBg,
+              boxShadow: "0 8px 32px rgba(0, 0, 0, 0.4)",
+            }}
+          >
+            <div
+              ref={hostRef}
+              className="hermes-chat-xterm-host h-full min-h-0 min-w-0 flex-1 overflow-hidden [font-family:var(--theme-font-mono)]"
+            />
+
+            {/* NS-504: agent process exited — offer in-place restart */}
+            {sessionEnded && (
+              <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 rounded-[20px] bg-black/60 backdrop-blur-sm">
+                <div className="text-sm tracking-wide text-white/80">
+                  Session ended.
+                </div>
+                <Button
+                  onClick={reconnect}
+                  prefix={<RotateCcw className="h-4 w-4" />}
+                  aria-label="Start a new chat session"
+                >
+                  Start new session
+                </Button>
+              </div>
+            )}
+
+            <Button
+              ghost
+              onClick={handleCopyLast}
+              title="Copy last assistant response as raw markdown"
+              aria-label="Copy last assistant response"
+              className={cn(
+                "absolute z-10",
+                "normal-case tracking-normal font-normal",
+                "rounded-xl border border-current/30",
+                "bg-black/20 backdrop-blur-sm",
+                "opacity-70 hover:opacity-100 hover:border-current/60",
+                "transition-opacity duration-150",
+                "bottom-2 right-2 px-2 py-1 text-xs sm:bottom-3 sm:right-3 sm:px-2.5 sm:py-1.5",
+                "lg:bottom-4 lg:right-4",
+              )}
+              style={{ color: TERMINAL_THEME_STATIC.foreground }}
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <Copy className="h-3 w-3 shrink-0" />
+                <span className="hidden min-[400px]:inline tracking-wide">
+                  {copyState === "copied" ? "copied" : "copy last response"}
+                </span>
+              </span>
+            </Button>
+          </div>
+        </div>
       </div>
+
       <PluginSlot name="chat:bottom" />
+    </div>
+  );
+}
+
+function StructuredChatBubble({ message }: { message: ChatUiMessage }) {
+  if (message.role === "system") {
+    return (
+      <div
+        className={cn(
+          "self-center rounded-full border px-3 py-1 text-xs",
+          message.error
+            ? "border-[#FF453A]/30 bg-[#FF453A]/10 text-[#FF453A]"
+            : "border-border bg-muted/50 text-text-secondary",
+        )}
+      >
+        {message.content}
+      </div>
+    );
+  }
+
+  if (message.role === "user") {
+    return (
+      <div className="flex items-end justify-end gap-2">
+        <div className="max-w-[82%] rounded-2xl rounded-tr-sm bg-primary/15 px-4 py-2.5 text-sm leading-relaxed text-foreground">
+          {message.attachments && message.attachments.length > 0 && (
+            <div className="mb-2 grid max-w-md grid-cols-2 gap-2 sm:grid-cols-3">
+              {message.attachments.map((attachment) => (
+                <img
+                  key={attachment.id}
+                  src={attachment.dataUrl}
+                  alt={attachment.name}
+                  className="h-24 w-full rounded-xl border border-white/10 object-cover"
+                />
+              ))}
+            </div>
+          )}
+          {message.content}
+        </div>
+        <div className="mb-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/20">
+          <User className="h-3.5 w-3.5 text-primary" />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex items-start gap-2">
+      <div className="mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-midground/15">
+        <Bot className="h-3.5 w-3.5 text-midground" />
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <div
+          className={cn(
+            "max-w-[92%] rounded-2xl rounded-tl-sm border border-border/50 bg-card/70 px-4 py-3 text-sm",
+            message.error && "border-[#FF453A]/30 bg-[#FF453A]/10",
+          )}
+        >
+          {message.content ? (
+            <Markdown content={message.content} />
+          ) : (
+            <span className="inline-flex items-center gap-2 text-text-tertiary">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              Thinking
+            </span>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

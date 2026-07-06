@@ -20,8 +20,7 @@
  * badge reads from — so this writes the profile the sidebar is showing.
  */
 
-import { Select, SelectOption } from "@nous-research/ui/ui/components/select";
-import { Brain } from "lucide-react";
+import { Brain, ChevronDown } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api } from "@/lib/api";
@@ -101,23 +100,31 @@ export function ReasoningPicker({
   );
 
   return (
-    <div className="flex items-center gap-2 px-3 py-2 text-xs">
+    <div className="flex items-center gap-2 rounded-[20px] px-3 py-2 text-xs [font-family:var(--theme-font-sans)]">
       <div className="flex items-center gap-1.5 text-text-tertiary">
         <Brain className="h-3.5 w-3.5" />
-        <span className="text-display tracking-wider">reasoning</span>
+        <span className="tracking-normal">reasoning</span>
       </div>
-      <Select
-        className="ml-auto min-w-0"
-        disabled={!loaded || saving}
-        onValueChange={onSelect}
-        value={effort}
-      >
-        {EFFORT_OPTIONS.map((opt) => (
-          <SelectOption key={opt.value} value={opt.value}>
-            {opt.label}
-          </SelectOption>
-        ))}
-      </Select>
+      <label className="relative ml-auto min-w-[7.25rem] rounded-xl">
+        <span className="sr-only">Reasoning effort</span>
+        <select
+          aria-label="Reasoning effort"
+          className="h-8 w-full appearance-none rounded-xl border border-midground/15 bg-background/40 px-3 py-1 pr-8 font-mono-ui text-sm text-midground outline-none transition-colors hover:border-midground/25 focus-visible:border-midground/30 focus-visible:ring-1 focus-visible:ring-midground/30 disabled:cursor-not-allowed disabled:opacity-50"
+          disabled={!loaded || saving}
+          onChange={(event) => onSelect(event.target.value)}
+          value={effort}
+        >
+          {EFFORT_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
+        </select>
+        <ChevronDown
+          aria-hidden="true"
+          className="pointer-events-none absolute right-3 top-1/2 size-3 -translate-y-1/2 text-midground/60"
+        />
+      </label>
     </div>
   );
 }

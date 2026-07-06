@@ -326,7 +326,7 @@ export default function SkillsPage() {
       <div className="relative w-full min-w-0 sm:max-w-xs">
         <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
         <Input
-          className="h-8 rounded-none pl-8 pr-7 text-xs"
+          className="h-8 rounded-xl pl-8 pr-7 text-xs"
           placeholder={t.common.search}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -385,10 +385,10 @@ export default function SkillsPage() {
       <div className="flex flex-col sm:flex-row sm:items-start gap-4">
         <aside aria-label={t.skills.title} className="sm:w-56 sm:shrink-0">
           <div className="sm:sticky sm:top-0">
-            <div className="flex flex-col rounded-none border border-border bg-muted/20">
-              <div className="hidden sm:flex items-center gap-2 px-3 py-2 border-b border-border">
+            <div className="flex flex-col rounded-[20px] border border-white/10 bg-card/70 backdrop-blur-xl">
+              <div className="hidden sm:flex items-center gap-2 px-3 py-2 border-b border-white/10">
                 <Filter className="h-3 w-3 text-text-tertiary" />
-                <span className="font-mondwest text-display text-xs tracking-[0.12em] text-text-secondary">
+                <span className="text-xs font-medium text-text-secondary">
                   {t.skills.filters}
                 </span>
               </div>
@@ -427,8 +427,8 @@ export default function SkillsPage() {
               {view === "skills" &&
                 !isSearching &&
                 allCategories.length > 0 && (
-                  <div className="hidden sm:flex flex-col border-t border-border">
-                    <div className="px-3 pt-2 pb-1 font-mondwest text-display text-xs tracking-[0.12em] text-text-tertiary">
+                  <div className="hidden sm:flex flex-col border-t border-white/10">
+                    <div className="px-3 pt-2 pb-1 text-xs font-medium text-text-tertiary">
                       {t.skills.categories}
                     </div>
                     <div className="flex flex-col p-2 pt-1 gap-px max-h-[calc(100vh-340px)] overflow-y-auto">
@@ -442,7 +442,7 @@ export default function SkillsPage() {
                             onClick={() =>
                               setActiveCategory(isActive ? null : key)
                             }
-                            className="rounded-none px-2 py-1 text-xs"
+                            className="rounded-xl px-2 py-1 text-xs"
                           >
                             <span className="flex-1 truncate">{name}</span>
                             <span
@@ -466,7 +466,7 @@ export default function SkillsPage() {
 
         <div className="flex-1 min-w-0">
           {isSearching ? (
-            <Card className="rounded-none">
+            <Card className="rounded-[20px] border-white/10 bg-card/70">
               <CardHeader className="py-3 px-4">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-sm flex items-center gap-2">
@@ -506,7 +506,7 @@ export default function SkillsPage() {
             </Card>
           ) : view === "skills" ? (
             /* Skills list */
-            <Card className="rounded-none">
+            <Card className="rounded-[20px] border-white/10 bg-card/70">
               <CardHeader className="py-3 px-4">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-sm flex items-center gap-2">
@@ -570,7 +570,7 @@ export default function SkillsPage() {
             /* Toolsets grid */
             <>
               {filteredToolsets.length === 0 ? (
-                <Card className="rounded-none">
+                <Card className="rounded-[20px] border-white/10 bg-card/70">
                   <CardContent className="py-8 text-center text-sm text-muted-foreground">
                     {t.skills.noToolsetsMatch}
                   </CardContent>
@@ -582,7 +582,7 @@ export default function SkillsPage() {
                     const labelText = ts.label.trim() || ts.name;
 
                     return (
-                      <Card key={ts.name} className="relative rounded-none">
+                      <Card key={ts.name} className="relative rounded-[20px] border-white/10 bg-card/70">
                         <CardContent className="py-4">
                           <div className="flex items-start gap-3">
                             <TsIcon className="h-5 w-5 text-muted-foreground shrink-0 mt-0.5" />
@@ -604,7 +604,7 @@ export default function SkillsPage() {
                                 {ts.description}
                               </p>
                               {ts.enabled && !ts.configured && (
-                                <p className="text-xs text-amber-300 mb-2">
+                                <p className="text-xs text-[#FF9F0A] mb-2">
                                   {t.skills.setupNeeded}
                                 </p>
                               )}
@@ -707,7 +707,7 @@ export default function SkillsPage() {
                 "what we just did"
               </label>
               <textarea
-                className="min-h-[90px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                className="min-h-[90px] w-full rounded-xl border border-white/10 bg-muted/40 px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 placeholder="e.g. how I file an expense report: open the portal, …"
                 value={learnText}
                 onChange={(e) => setLearnText(e.target.value)}
@@ -752,7 +752,7 @@ function SkillRow({
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 mb-0.5">
           <span
-            className={`font-mono-ui text-sm ${
+            className={`font-mono text-sm ${
               skill.enabled ? "text-foreground" : "text-muted-foreground"
             }`}
           >
@@ -783,9 +783,9 @@ function PanelItem({ active, icon: Icon, label, onClick }: PanelItemProps) {
       active={active}
       onClick={onClick}
       className={cn(
-        "rounded-none whitespace-nowrap px-2.5 py-1.5",
-        "font-mondwest text-[0.7rem] tracking-[0.08em] uppercase",
-        active && "bg-foreground/90 text-background hover:text-background",
+        "rounded-xl whitespace-nowrap px-2.5 py-1.5",
+        "text-[0.7rem] font-medium",
+        active && "bg-[#0A84FF] text-white hover:text-white",
       )}
     >
       <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -1002,7 +1002,7 @@ function HubBrowser({
   return (
     <div className="flex flex-col gap-3">
       {/* ── Search bar ── */}
-      <Card className="rounded-none">
+      <Card className="rounded-[20px] border-white/10 bg-card/70">
         <CardContent className="py-4 flex flex-col gap-3">
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
@@ -1042,7 +1042,7 @@ function HubBrowser({
 
       {/* ── Install/update action log ── */}
       {action && (
-        <Card className="rounded-none">
+        <Card className="rounded-[20px] border-white/10 bg-card/70">
           <CardContent className="py-3">
             <div className="flex items-center gap-2 mb-2">
               <Download className="h-3.5 w-3.5 text-muted-foreground" />
@@ -1064,7 +1064,7 @@ function HubBrowser({
                 </Button>
               )}
             </div>
-            <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words bg-background/50 border border-border p-2 text-xs font-mono text-muted-foreground">
+            <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-white/10 bg-muted/40 p-2 text-xs font-mono text-muted-foreground">
               {actionLog.length ? actionLog.join("\n") : "Starting…"}
             </pre>
           </CardContent>
@@ -1082,7 +1082,7 @@ function HubBrowser({
             <div className="flex flex-col gap-2">
               <div className="flex items-center gap-2 px-1">
                 <Sparkles className="h-3.5 w-3.5 text-primary" />
-                <span className="font-mondwest text-display text-xs tracking-[0.12em] text-text-secondary uppercase">
+                <span className="text-xs font-medium text-text-secondary">
                   Featured skills
                 </span>
                 <span className="text-xs text-text-tertiary">
@@ -1100,7 +1100,7 @@ function HubBrowser({
               ))}
             </div>
           ) : (
-            <Card className="rounded-none">
+            <Card className="rounded-[20px] border-white/10 bg-card/70">
               <CardContent className="py-10 text-center text-sm text-muted-foreground">
                 Search the hub above to browse installable skills from the
                 connected sources.
@@ -1127,7 +1127,7 @@ function HubBrowser({
             ms={searchMs}
           />
           {results.length === 0 ? (
-            <Card className="rounded-none">
+            <Card className="rounded-[20px] border-white/10 bg-card/70">
               <CardContent className="py-8 text-center text-sm text-muted-foreground">
                 No matching skills found in the hub.
               </CardContent>
@@ -1242,7 +1242,7 @@ function SearchMeta({
         </span>
       )}
       {timedOut.length > 0 && (
-        <span className="flex items-center gap-1 text-amber-400">
+        <span className="flex items-center gap-1 text-[#FF9F0A]">
           <AlertTriangle className="h-3 w-3" />
           {timedOut.join(", ")} timed out
         </span>
@@ -1265,7 +1265,7 @@ function HubResultCard({
 }) {
   const trust = trustVisual(result.trust_level);
   return (
-    <Card className="rounded-none transition-colors hover:bg-muted/30">
+    <Card className="rounded-[20px] border-white/10 bg-card/70 transition-colors hover:bg-muted/30">
       <CardContent className="py-3 flex items-start gap-3">
         <button
           type="button"
@@ -1274,7 +1274,7 @@ function HubResultCard({
           aria-label={`Open ${result.name}`}
         >
           <div className="flex flex-wrap items-center gap-2 mb-0.5">
-            <span className="font-mono-ui text-sm hover:underline">
+            <span className="font-mono text-sm hover:underline">
               {result.name}
             </span>
             <Badge tone={trust.tone} className="text-xs">
@@ -1296,7 +1296,7 @@ function HubResultCard({
             {result.tags.slice(0, 5).map((tag) => (
               <span
                 key={tag}
-                className="text-[0.65rem] font-mono text-text-tertiary border border-border px-1 py-px"
+                className="rounded-xl border border-white/10 bg-muted/30 px-1.5 py-px text-[0.65rem] font-mono text-text-tertiary"
               >
                 {tag}
               </span>
@@ -1385,7 +1385,7 @@ function SkillDetailDialog({
 
   return (
     <Dialog open onOpenChange={(o: boolean) => !o && onClose()}>
-      <DialogContent className="max-w-3xl rounded-none">
+      <DialogContent className="max-w-3xl rounded-[20px] border-white/10 bg-card/90">
         <DialogHeader>
           <DialogTitle className="flex flex-wrap items-center gap-2 text-sm">
             <Package className="h-4 w-4" />
@@ -1416,7 +1416,7 @@ function SkillDetailDialog({
         </div>
 
         {/* Action row */}
-        <div className="mt-3 flex flex-wrap items-center gap-2 border-y border-border py-2.5">
+        <div className="mt-3 flex flex-wrap items-center gap-2 border-y border-white/10 py-2.5">
           <Button
             size="sm"
             outlined={tab !== "readme"}
@@ -1482,7 +1482,7 @@ function SkillDetailDialog({
                     {preview.tags.map((tag) => (
                       <span
                         key={tag}
-                        className="text-[0.65rem] font-mono text-text-tertiary border border-border px-1 py-px"
+                        className="rounded-xl border border-white/10 bg-muted/30 px-1.5 py-px text-[0.65rem] font-mono text-text-tertiary"
                       >
                         {tag}
                       </span>
@@ -1491,13 +1491,13 @@ function SkillDetailDialog({
                 )}
                 {preview.files.length > 0 && (
                   <div className="text-xs text-text-tertiary">
-                    <span className="font-mondwest tracking-[0.1em] uppercase">
+                    <span className="font-medium">
                       Files:{" "}
                     </span>
                     <span className="font-mono">{preview.files.join("  ")}</span>
                   </div>
                 )}
-                <pre className="whitespace-pre-wrap break-words bg-background/50 border border-border p-3 text-xs font-mono text-text-secondary leading-relaxed">
+                <pre className="whitespace-pre-wrap break-words rounded-xl border border-white/10 bg-muted/40 p-3 text-xs font-mono text-text-secondary leading-relaxed">
                   {(preview.skill_md || "").trim() || "(SKILL.md is empty)"}
                 </pre>
               </div>
@@ -1559,15 +1559,15 @@ function ScanPanel({
   return (
     <div className="flex flex-col gap-3">
       {/* Verdict header */}
-      <div className="flex flex-wrap items-center gap-2 border border-border p-3">
+      <div className="flex flex-wrap items-center gap-2 rounded-[20px] border border-white/10 bg-card/70 p-3">
         <v.Icon
           className={cn(
             "h-6 w-6",
             scan.verdict === "safe"
-              ? "text-emerald-400"
+              ? "text-[#32D74B]"
               : scan.verdict === "dangerous"
-                ? "text-red-400"
-                : "text-amber-400",
+                ? "text-[#FF453A]"
+                : "text-[#FF9F0A]",
           )}
         />
         <div className="flex flex-col">
@@ -1599,7 +1599,7 @@ function ScanPanel({
           );
         })}
         {scan.findings.length === 0 && (
-          <span className="flex items-center gap-1 text-xs text-emerald-400">
+          <span className="flex items-center gap-1 text-xs text-[#32D74B]">
             <CheckCircle2 className="h-3.5 w-3.5" />
             No risky patterns detected
           </span>
@@ -1610,7 +1610,7 @@ function ScanPanel({
 
       {/* Findings */}
       {scan.findings.length > 0 && (
-        <div className="flex flex-col border border-border divide-y divide-border">
+        <div className="flex flex-col rounded-[20px] border border-white/10 bg-card/70 divide-y divide-white/10">
           {scan.findings.map((f, i) => (
             <div key={i} className="flex items-start gap-2 p-2">
               <Badge tone={SEVERITY_TONE[f.severity] || "outline"} className="text-xs shrink-0">

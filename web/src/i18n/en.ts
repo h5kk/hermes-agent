@@ -53,8 +53,8 @@ export const en: Translations = {
   },
 
   app: {
-    brand: "Hermes Agent",
-    brandShort: "HA",
+    brand: "Hermes",
+    brandShort: "H",
     closeNavigation: "Close navigation",
     closeModelTools: "Close model and tools",
     footer: {

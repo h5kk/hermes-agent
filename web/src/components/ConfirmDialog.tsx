@@ -66,18 +66,18 @@ export function ConfirmDialog({
       onClick={(e) => {
         if (e.target === e.currentTarget) onCancel();
       }}
-      className="fixed inset-0 z-[200] flex items-center justify-center bg-background/85 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-[200] flex items-center justify-center bg-background/70 backdrop-blur-sm p-4"
     >
       <div
         ref={dialogRef}
         className={cn(
           themedBody,
-          "relative w-full max-w-md border border-border bg-card shadow-2xl",
+          "relative w-full max-w-md overflow-hidden rounded-[20px] border border-white/10 bg-card/85 shadow-2xl backdrop-blur-xl",
         )}
       >
-        <div className="flex items-start gap-3 p-4 border-b border-border">
+        <div className="flex items-start gap-3 border-b border-white/10 p-4">
           {destructive && (
-            <div aria-hidden className="mt-0.5 shrink-0 text-destructive">
+            <div aria-hidden className="mt-0.5 shrink-0 text-[#FF453A]">
               <AlertTriangle className="h-4 w-4" />
             </div>
           )}
@@ -85,7 +85,7 @@ export function ConfirmDialog({
           <div className="flex-1 min-w-0 flex flex-col gap-1">
             <h2
               id="confirm-dialog-title"
-              className="font-mondwest text-display text-base tracking-wider"
+              className="[font-family:var(--theme-font-sans)] text-base font-semibold tracking-normal"
             >
               {title}
             </h2>

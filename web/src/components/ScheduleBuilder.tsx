@@ -81,7 +81,7 @@ export function ScheduleBuilder({ onChange, value }: ScheduleBuilderProps) {
       </div>
 
       {value.mode === "interval" && (
-        <div className="grid grid-cols-[1fr_1.4fr] gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1.4fr]">
           <div className="grid gap-2">
             <Label htmlFor="cron-interval-value">
               {modeStrings.intervalEvery}
@@ -145,7 +145,7 @@ export function ScheduleBuilder({ onChange, value }: ScheduleBuilderProps) {
                     outlined={!isOn}
                     aria-pressed={isOn}
                     onClick={() => toggleWeekday(d)}
-                    className="min-w-[2.5rem] font-mono-ui text-xs uppercase"
+                    className="min-w-[2.5rem] rounded-xl text-xs"
                   >
                     {modeStrings.weekdaysShort[d]}
                   </Button>
@@ -163,7 +163,7 @@ export function ScheduleBuilder({ onChange, value }: ScheduleBuilderProps) {
       )}
 
       {value.mode === "monthly" && (
-        <div className="grid grid-cols-[1fr_1fr] gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr]">
           <div className="grid gap-2">
             <Label htmlFor="cron-month-day">{modeStrings.dayOfMonth}</Label>
             <Input
@@ -198,7 +198,7 @@ export function ScheduleBuilder({ onChange, value }: ScheduleBuilderProps) {
           <input
             id="cron-once-at"
             type="datetime-local"
-            className="flex h-9 w-full border border-border bg-background/40 px-3 py-2 text-sm font-courier shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30 focus-visible:border-foreground/25"
+            className="flex h-9 w-full rounded-xl border border-white/10 bg-card/70 px-3 py-2 text-sm font-mono shadow-sm placeholder:text-muted-foreground focus-visible:border-[#0A84FF]/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#0A84FF]/30"
             value={value.onceAt}
             onChange={(e) => update({ onceAt: e.target.value })}
           />
@@ -213,7 +213,7 @@ export function ScheduleBuilder({ onChange, value }: ScheduleBuilderProps) {
             placeholder={modeStrings.customPlaceholder}
             value={value.custom}
             onChange={(e) => update({ custom: e.target.value })}
-            className="font-mono-ui"
+            className="font-mono"
           />
           <p className="text-xs text-muted-foreground">
             {modeStrings.customHint}
@@ -226,7 +226,7 @@ export function ScheduleBuilder({ onChange, value }: ScheduleBuilderProps) {
           schedule grammar discoverable for the custom mode. */}
       <p className="text-xs text-muted-foreground">
         <span className="opacity-70">{modeStrings.preview}: </span>
-        <span className="font-mono-ui text-foreground">
+        <span className="font-mono text-foreground">
           {buildScheduleString(value) || modeStrings.previewEmpty}
         </span>
       </p>
@@ -250,7 +250,7 @@ function TimeOfDayField({
       <input
         id={id}
         type="time"
-        className="flex h-9 w-full border border-border bg-background/40 px-3 py-2 text-sm font-courier shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30 focus-visible:border-foreground/25"
+        className="flex h-9 w-full rounded-xl border border-white/10 bg-card/70 px-3 py-2 text-sm font-mono shadow-sm placeholder:text-muted-foreground focus-visible:border-[#0A84FF]/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#0A84FF]/30"
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />

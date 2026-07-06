@@ -136,7 +136,7 @@ function EnvVarRow({
     return (
       <div className="flex items-center justify-between gap-3 py-1.5 min-w-0 overflow-hidden text-text-secondary hover:text-foreground transition-colors">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="font-mono-ui text-xs">
+          <span className="font-mono text-xs">
             {varKey}
           </span>
           <span className="text-xs text-text-tertiary truncate hidden sm:block">
@@ -149,7 +149,7 @@ function EnvVarRow({
               href={info.url}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+              className="inline-flex items-center gap-1 text-xs text-[#0A84FF] hover:underline"
             >
               {t.env.getKey} <ExternalLink className="h-2.5 w-2.5" />
             </a>
@@ -170,9 +170,9 @@ function EnvVarRow({
   // Non-compact unset row
   if (!info.is_set && !isEditing) {
     return (
-      <div className="flex items-center justify-between gap-3 border border-border/50 px-4 py-2.5 min-w-0 overflow-hidden text-text-secondary hover:text-foreground transition-colors">
+      <div className="flex items-center justify-between gap-3 border-b border-white/5 px-4 py-2.5 min-w-0 overflow-hidden text-text-secondary hover:text-foreground transition-colors">
         <div className="flex items-center gap-3 min-w-0">
-          <Label className="font-mono-ui text-xs">
+          <Label className="font-mono text-xs">
             {varKey}
           </Label>
           <span className="text-xs text-text-tertiary truncate hidden sm:block">
@@ -185,7 +185,7 @@ function EnvVarRow({
               href={info.url}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+              className="inline-flex items-center gap-1 text-xs text-[#0A84FF] hover:underline"
             >
               {t.env.getKey} <ExternalLink className="h-2.5 w-2.5" />
             </a>
@@ -205,11 +205,14 @@ function EnvVarRow({
 
   // Full expanded row for set keys or keys being edited
   return (
-    <div className="grid gap-2 border border-border p-4 min-w-0 overflow-hidden">
+    <div className="grid gap-2 border border-white/10 p-4 min-w-0 overflow-hidden">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2">
-          <Label className="font-mono-ui text-xs">{varKey}</Label>
-          <Badge tone={info.is_set ? "success" : "outline"}>
+          <Label className="font-mono text-xs">{varKey}</Label>
+          <Badge
+            tone={info.is_set ? "secondary" : "outline"}
+            className={info.is_set ? "bg-[#32D74B]/10 text-[#32D74B]" : undefined}
+          >
             {info.is_set ? t.common.set : t.env.notSet}
           </Badge>
         </div>
@@ -218,7 +221,7 @@ function EnvVarRow({
             href={info.url}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+            className="inline-flex items-center gap-1 text-xs text-[#0A84FF] hover:underline"
           >
             {t.env.getKey} <ExternalLink className="h-2.5 w-2.5" />
           </a>
@@ -244,7 +247,7 @@ function EnvVarRow({
       {!isEditing && (
         <div className="flex items-center gap-2">
           <div
-            className={`flex-1 border border-border px-3 py-2 font-mono-ui text-xs ${
+            className={`flex-1 border border-white/10 px-3 py-2 font-mono text-xs ${
               isRevealed
                 ? "bg-background text-foreground select-all"
                 : "bg-muted/30 text-muted-foreground"
@@ -306,7 +309,7 @@ function EnvVarRow({
                   )
                 : t.env.enterValue
             }
-            className="flex-1 font-mono-ui text-xs"
+            className="flex-1 font-mono text-xs"
           />
           <Button
             size="sm"
@@ -380,12 +383,12 @@ function ProviderGroupCard({
   const keyUrl = apiKeys.find(([, info]) => info.url)?.[1]?.url ?? null;
 
   return (
-    <div className="border border-border">
+    <div className="rounded-xl border border-white/10 bg-card/40 backdrop-blur-xl">
       {/* Header — always visible */}
       <ListItem
         onClick={() => setExpanded(!expanded)}
         aria-expanded={expanded}
-        className="justify-between gap-3 px-4 py-3 hover:bg-primary/5"
+        className="justify-between gap-3 px-4 py-3 hover:bg-[#0A84FF]/5"
       >
         <div className="flex items-center gap-3 min-w-0">
           {expanded ? (
@@ -393,11 +396,11 @@ function ProviderGroupCard({
           ) : (
             <ChevronRight className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
           )}
-          <span className="font-semibold text-sm tracking-wide">
+          <span className="text-sm font-semibold">
             {group.name === "Other" ? t.common.other : group.name}
           </span>
           {hasAnyConfigured && (
-            <Badge tone="success" className="text-xs">
+            <Badge tone="secondary" className="text-xs bg-[#32D74B]/10 text-[#32D74B]">
               {configuredCount} {t.common.set.toLowerCase()}
             </Badge>
           )}
@@ -408,7 +411,7 @@ function ProviderGroupCard({
               href={keyUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+              className="inline-flex items-center gap-1 text-xs text-[#0A84FF] hover:underline"
               onClick={(e) => e.stopPropagation()}
             >
               {t.env.getKey} <ExternalLink className="h-2.5 w-2.5" />
@@ -423,7 +426,7 @@ function ProviderGroupCard({
       </ListItem>
 
       {expanded && (
-        <div className="border-t border-border px-4 py-3 grid gap-2">
+        <div className="border-t border-white/10 px-4 py-3 grid gap-2">
           {apiKeys.map(([key, info]) => (
             <EnvVarRow
               key={key}
@@ -541,8 +544,8 @@ function CustomKeysCard({
   };
 
   return (
-    <Card id="section-custom">
-      <CardHeader className="border-b border-border bg-card">
+    <Card id="section-custom" className="rounded-[20px] bg-card/60 border border-white/10 backdrop-blur-xl">
+      <CardHeader className="border-b border-white/10 bg-transparent">
         <div className="flex items-center gap-2">
           <KeyRound className="h-5 w-5 text-muted-foreground" />
           <CardTitle className="text-base">{t.env.customTitle}</CardTitle>
@@ -563,8 +566,8 @@ function CustomKeysCard({
         ))}
 
         {/* Add-key form */}
-        <div className="grid gap-2 border border-dashed border-border p-4">
-          <Label className="text-xs font-semibold tracking-wide">
+        <div className="grid gap-2 rounded-[20px] border border-white/10 bg-card/50 p-4 backdrop-blur-xl">
+          <Label className="text-xs font-semibold">
             {t.env.addCustomKey}
           </Label>
           <div className="flex items-start gap-2">
@@ -578,10 +581,10 @@ function CustomKeysCard({
                 }}
                 placeholder={t.env.customKeyNamePlaceholder}
                 aria-label={t.env.customKeyName}
-                className="w-full font-mono-ui text-xs"
+                className="w-full font-mono text-xs"
               />
               {showInvalid && (
-                <p className="mt-1 text-xs text-destructive">
+                <p className="mt-1 text-xs text-[#FF453A]">
                   {t.env.invalidKeyName}
                 </p>
               )}
@@ -667,7 +670,7 @@ export default function EnvPage() {
             key={s.id}
             type="button"
             onClick={() => scrollTo(s.id)}
-            className="shrink-0 cursor-pointer px-2 py-0.5 font-mondwest text-display text-xs tracking-wider text-text-secondary hover:text-foreground border border-border/50 hover:border-foreground/30 transition-colors"
+            className="shrink-0 cursor-pointer rounded-xl border border-white/10 bg-muted/40 px-2 py-0.5 text-xs font-medium text-text-secondary transition-colors hover:border-[#0A84FF]/40 hover:text-foreground"
           >
             {s.label}
           </button>
@@ -885,7 +888,7 @@ export default function EnvPage() {
   if (!vars) {
     return (
       <div className="flex items-center justify-center py-24">
-        <Spinner className="text-2xl text-primary" />
+        <Spinner className="text-2xl text-[#0A84FF]" />
       </div>
     );
   }
@@ -940,8 +943,8 @@ export default function EnvPage() {
         />
       </div>
 
-      <Card id="section-providers">
-        <CardHeader className="border-b border-border bg-card">
+      <Card id="section-providers" className="rounded-[20px] bg-card/60 border border-white/10 backdrop-blur-xl">
+        <CardHeader className="border-b border-white/10 bg-transparent">
           <div className="flex items-center gap-2">
             <Zap className="h-5 w-5 text-muted-foreground" />
             <CardTitle className="text-base">{t.env.llmProviders}</CardTitle>
@@ -1062,9 +1065,9 @@ function EnvCategoryCard({
   };
 
   return (
-    <Card id={`section-${section.category}`}>
+    <Card id={`section-${section.category}`} className="rounded-[20px] bg-card/60 border border-white/10 backdrop-blur-xl">
       <CardHeader
-        className={`bg-card${hasContent ? " border-b border-border" : ""}`}
+        className={`bg-transparent${hasContent ? " border-b border-white/10" : ""}`}
       >
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
@@ -1077,7 +1080,7 @@ function EnvCategoryCard({
               type="button"
               onClick={() => setShowAll((open) => !open)}
               aria-expanded={showAll}
-              className="shrink-0 cursor-pointer border-0 bg-transparent p-0 font-mondwest text-xs tracking-[0.08em] text-text-secondary transition-colors hover:text-foreground"
+              className="shrink-0 cursor-pointer border-0 bg-transparent p-0 text-xs font-medium text-text-secondary transition-colors hover:text-foreground"
             >
               {showAll ? t.env.showLess : t.env.showMore}
             </button>

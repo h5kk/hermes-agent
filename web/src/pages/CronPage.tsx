@@ -96,7 +96,7 @@ function NameCheckboxPicker({
   return (
     <div
       id={id}
-      className="max-h-36 overflow-y-auto border border-border bg-background/40 p-1"
+      className="max-h-36 overflow-y-auto border border-white/10 bg-background/40 p-1"
     >
       {all.map((item) => (
         <label
@@ -110,7 +110,7 @@ function NameCheckboxPicker({
             checked={selected.includes(item.name)}
             onChange={(e) => toggle(item.name, e.target.checked)}
           />
-          <span className="font-mono-ui truncate">{item.name}</span>
+          <span className="font-mono truncate">{item.name}</span>
         </label>
       ))}
     </div>
@@ -208,8 +208,8 @@ function CronAdvancedFields({
   const models = selectedProvider?.models ?? [];
 
   return (
-    <details className="border border-border bg-background/30 p-3" open>
-      <summary className="cursor-pointer text-xs font-medium uppercase tracking-wide text-muted-foreground">
+    <details className="rounded-[20px] border border-white/10 bg-card/50 p-3 backdrop-blur-xl" open>
+      <summary className="cursor-pointer text-xs font-medium text-muted-foreground">
         Advanced fields
       </summary>
       <div className="mt-3 grid gap-3">
@@ -292,7 +292,7 @@ function CronAdvancedFields({
             <Label htmlFor={`${idPrefix}-context-from`}>context_from job IDs</Label>
             <textarea
               id={`${idPrefix}-context-from`}
-              className="flex min-h-[64px] w-full border border-border bg-background/40 px-3 py-2 text-xs font-courier shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30 focus-visible:border-foreground/25"
+              className="flex min-h-[64px] w-full rounded-xl border border-white/10 bg-muted/40 px-3 py-2 text-xs font-mono shadow-sm placeholder:text-muted-foreground focus-visible:border-[#0A84FF]/40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#0A84FF]/30"
               placeholder="one job id per line"
               value={form.context_from}
               onChange={(e) => update("context_from", e.target.value)}
@@ -369,7 +369,7 @@ function CronJobFormFields({
         <Label htmlFor={`${idPrefix}-prompt`}>{t.cron.prompt}</Label>
         <textarea
           id={`${idPrefix}-prompt`}
-          className="flex min-h-[80px] w-full border border-border bg-background/40 px-3 py-2 text-sm font-courier shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30 focus-visible:border-foreground/25"
+          className="flex min-h-[80px] w-full rounded-xl border border-white/10 bg-muted/40 px-3 py-2 text-sm font-mono shadow-sm placeholder:text-muted-foreground focus-visible:border-[#0A84FF]/40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#0A84FF]/30"
           placeholder={t.cron.promptPlaceholder}
           value={form.prompt}
           onChange={(e) => update("prompt", e.target.value)}
@@ -746,7 +746,6 @@ export default function CronPage() {
   useLayoutEffect(() => {
     setEnd(
       <Button
-        className="uppercase"
         size="sm"
         onClick={() => {
           setCreateProfile(selectedProfile === "all" ? "default" : selectedProfile);
@@ -764,7 +763,7 @@ export default function CronPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-24">
-        <Spinner className="text-2xl text-primary" />
+        <Spinner className="text-2xl text-[#0A84FF]" />
       </div>
     );
   }
@@ -820,7 +819,7 @@ export default function CronPage() {
           aria-modal="true"
           aria-labelledby="create-cron-title"
         >
-          <div className={cn(themedBody, "relative w-full max-w-3xl max-h-[90vh] border border-border bg-card shadow-2xl flex flex-col")}>
+          <div className={cn(themedBody, "relative w-full max-w-3xl max-h-[90vh] rounded-[20px] border border-white/10 bg-card/90 shadow-2xl backdrop-blur-xl flex flex-col")}>
             <Button
               ghost
               size="icon"
@@ -831,10 +830,10 @@ export default function CronPage() {
               <X />
             </Button>
 
-            <header className="p-5 pb-3 border-b border-border">
+            <header className="p-5 pb-3 border-b border-white/10">
               <h2
                 id="create-cron-title"
-                className="font-mondwest text-display text-base tracking-wider"
+                className="text-base font-semibold"
               >
                 {t.cron.newJob}
               </h2>
@@ -871,7 +870,6 @@ export default function CronPage() {
 
               <div className="flex justify-end">
                 <Button
-                  className="uppercase"
                   size="sm"
                   onClick={handleCreate}
                   disabled={creating}
@@ -895,7 +893,7 @@ export default function CronPage() {
           aria-modal="true"
           aria-labelledby="edit-cron-title"
         >
-          <div className={cn(themedBody, "relative w-full max-w-3xl max-h-[90vh] border border-border bg-card shadow-2xl flex flex-col")}>
+          <div className={cn(themedBody, "relative w-full max-w-3xl max-h-[90vh] rounded-[20px] border border-white/10 bg-card/90 shadow-2xl backdrop-blur-xl flex flex-col")}>
             <Button
               ghost
               size="icon"
@@ -906,10 +904,10 @@ export default function CronPage() {
               <X />
             </Button>
 
-            <header className="p-5 pb-3 border-b border-border">
+            <header className="p-5 pb-3 border-b border-white/10">
               <h2
                 id="edit-cron-title"
-                className="font-mondwest text-display text-base tracking-wider"
+                className="text-base font-semibold"
               >
                 Edit job
               </h2>
@@ -930,11 +928,10 @@ export default function CronPage() {
               />
 
               <div className="flex items-center justify-between">
-                <span className="text-xs text-muted-foreground font-mono-ui truncate pr-4">
+                <span className="text-xs text-muted-foreground font-mono truncate pr-4">
                   {editJob.id}
                 </span>
                 <Button
-                  className="uppercase"
                   size="sm"
                   onClick={handleEdit}
                   disabled={saving}
@@ -999,7 +996,10 @@ export default function CronPage() {
             : [];
 
           return (
-            <Card key={jobKey}>
+            <Card
+              key={jobKey}
+              className="rounded-[20px] bg-card/60 border border-white/10 backdrop-blur-xl"
+            >
               <CardContent className="flex items-start gap-4 py-4">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1">
@@ -1040,7 +1040,7 @@ export default function CronPage() {
                     </p>
                   )}
                   <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                    <span className="font-mono-ui">
+                    <span className="font-mono">
                       {getJobScheduleDisplay(job, scheduleDescribeStrings)}
                     </span>
                     <span>repeat: {getRepeatDisplay(job)}</span>
@@ -1052,12 +1052,12 @@ export default function CronPage() {
                     </span>
                   </div>
                   {job.last_delivery_error && (
-                    <p className="text-xs text-destructive mt-1">
+                    <p className="text-xs text-[#FF453A] mt-1">
                       delivery: {job.last_delivery_error}
                     </p>
                   )}
                   {job.last_error && (
-                    <p className="text-xs text-destructive mt-1">
+                    <p className="text-xs text-[#FF453A] mt-1">
                       {job.last_error}
                     </p>
                   )}
@@ -1073,7 +1073,7 @@ export default function CronPage() {
                     }
                     onClick={() => handlePauseResume(job)}
                     className={
-                      state === "paused" ? "text-success" : "text-warning"
+                      state === "paused" ? "text-[#32D74B]" : "text-[#FF9F0A]"
                     }
                   >
                     {state === "paused" ? <Play /> : <Pause />}

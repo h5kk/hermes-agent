@@ -77,11 +77,8 @@ export function LanguageSwitcher({ collapsed = false, dropUp = false }: Language
         )}
       >
         <span className="inline-flex items-center gap-1.5">
-          <Typography
-            mondwest
-            className="hidden sm:inline text-display tracking-wide text-xs"
-          >
-            {locale === "en" ? "EN" : current.name}
+          <Typography className="hidden text-xs font-medium tracking-normal sm:inline">
+            {current.name}
           </Typography>
         </span>
       </Button>
@@ -111,7 +108,7 @@ export function LanguageSwitcher({ collapsed = false, dropUp = false }: Language
             ref={dropdownRef}
             aria-label={sheetTitle}
             className={cn(
-              "min-w-[10rem] border border-border bg-popover shadow-md py-1 max-h-80 overflow-y-auto",
+              "min-w-[10rem] max-h-80 overflow-y-auto rounded-xl border border-white/10 bg-popover/90 py-1 shadow-lg backdrop-blur-xl",
               dropUp ? "fixed z-[100]" : "absolute z-50 right-0 top-full mt-1",
             )}
             role="listbox"
@@ -151,8 +148,8 @@ function LanguageSwitcherOptions({
             aria-selected={selected}
             className={cn(
               "w-full text-left px-3 py-1.5 flex items-center gap-2 cursor-pointer",
-              "font-mondwest text-display text-xs tracking-[0.08em]",
-              "hover:bg-accent hover:text-accent-foreground transition-colors",
+              "text-xs font-medium tracking-normal",
+              "hover:bg-muted/70 hover:text-foreground transition-colors",
               selected ? "font-semibold text-foreground" : "text-muted-foreground",
             )}
             key={code}
@@ -165,7 +162,7 @@ function LanguageSwitcherOptions({
           >
             <span className="truncate">{meta.name}</span>
 
-            {selected && <Check className="ml-auto h-3 w-3 shrink-0 text-midground" />}
+            {selected && <Check className="ml-auto h-3 w-3 shrink-0 text-[#0A84FF]" />}
           </button>
         );
       })}

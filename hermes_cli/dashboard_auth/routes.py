@@ -195,6 +195,25 @@ async def auth_login(request: Request, provider: str, next: str = ""):
 
     try:
         ls = p.start_login(redirect_uri=_redirect_uri(request))
+    except NotImplementedError:
+        # Password-only provider (no OAuth redirect flow). Reaching the
+        # redirect route for such a provider is a routing mistake — e.g. an
+        # auto-SSO bounce that should have rendered the credential form. Fall
+        # back to the /login interstitial instead of surfacing a 500.
+        audit_log(
+            AuditEvent.LOGIN_FAILURE,
+            provider=provider,
+            reason="provider_not_interactive_redirect",
+            ip=_client_ip(request),
+        )
+        prefix = _prefix(request)
+        safe_next = _validate_post_login_target(next)
+        if safe_next:
+            from urllib.parse import quote
+            login_url = f"{prefix}/login?next={quote(safe_next, safe='')}"
+        else:
+            login_url = f"{prefix}/login"
+        return RedirectResponse(url=login_url, status_code=302)
     except ProviderError as e:
         audit_log(
             AuditEvent.LOGIN_FAILURE,

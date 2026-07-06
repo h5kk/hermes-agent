@@ -105,8 +105,8 @@ function TokenBar({
   // color-mix on the same value so themes don't need to ship two
   // separate hex literals.
   const segments: Array<{ color: string; label: string; value: number }> = [
-    { value: cacheRead, color: "#60a5fa", label: "Cache Read" }, // tailwind blue-400
-    { value: reasoning, color: "#c084fc", label: "Reasoning" }, // tailwind purple-400
+    { value: cacheRead, color: "#0A84FF", label: "Cache Read" },
+    { value: reasoning, color: "#BF5AF2", label: "Reasoning" },
     { value: input, color: "var(--series-input-token)", label: "Input" },
     { value: output, color: "var(--series-output-token)", label: "Output" },
   ].filter((s) => s.value > 0);
@@ -167,17 +167,17 @@ function CapabilityBadges({
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {capabilities.supports_tools && (
-        <span className="inline-flex items-center gap-1 bg-success/10 px-1.5 py-0.5 text-xs font-medium text-success">
+        <span className="inline-flex items-center gap-1 rounded-xl bg-[#32D74B]/10 px-1.5 py-0.5 text-xs font-medium text-[#32D74B]">
           <Wrench className="h-2.5 w-2.5" /> Tools
         </span>
       )}
       {capabilities.supports_vision && (
-        <span className="inline-flex items-center gap-1 bg-blue-500/10 px-1.5 py-0.5 text-xs font-medium text-blue-600 dark:text-blue-400">
+        <span className="inline-flex items-center gap-1 rounded-xl bg-[#0A84FF]/10 px-1.5 py-0.5 text-xs font-medium text-[#0A84FF]">
           <Eye className="h-2.5 w-2.5" /> Vision
         </span>
       )}
       {capabilities.supports_reasoning && (
-        <span className="inline-flex items-center gap-1 bg-purple-500/10 px-1.5 py-0.5 text-xs font-medium text-purple-600 dark:text-purple-400">
+        <span className="inline-flex items-center gap-1 rounded-xl bg-[#BF5AF2]/10 px-1.5 py-0.5 text-xs font-medium text-[#BF5AF2]">
           <Brain className="h-2.5 w-2.5" /> Reasoning
         </span>
       )}
@@ -274,31 +274,31 @@ function UseAsMenu({
         outlined
         onClick={() => setOpen((v) => !v)}
         disabled={busy}
-        className="h-6 px-2 text-xs uppercase"
+        className="h-6 rounded-xl px-2 text-xs"
         prefix={busy ? <Spinner /> : null}
       >
         Use as <ChevronDown className="h-3 w-3" />
       </Button>
       {open && (
-        <div className="absolute right-0 top-full mt-1 z-50 min-w-[220px] border border-border bg-card shadow-lg">
+        <div className="absolute right-0 top-full mt-1 z-50 min-w-[220px] overflow-hidden rounded-[20px] border border-white/10 bg-card/90 shadow-lg backdrop-blur-xl">
           <button
             type="button"
             onClick={() => assign("main", "")}
             disabled={busy}
-            className="flex w-full items-center justify-between px-3 py-2 text-xs uppercase hover:bg-muted/50 disabled:opacity-40"
+            className="flex w-full items-center justify-between px-3 py-2 text-xs hover:bg-muted/50 disabled:opacity-40"
           >
             <span className="flex items-center gap-2">
               <Star className="h-3 w-3" />
               Main model
             </span>
             {isMain && (
-              <span className="text-display text-xs tracking-wider text-primary">
+              <span className="text-xs font-medium text-[#0A84FF]">
                 current
               </span>
             )}
           </button>
 
-          <div className="border-t border-border/50 px-3 py-1.5 text-display text-xs tracking-wider text-text-tertiary">
+          <div className="border-t border-white/10 px-3 py-1.5 text-xs font-medium text-text-tertiary">
             Auxiliary task
           </div>
 
@@ -306,7 +306,7 @@ function UseAsMenu({
             type="button"
             onClick={() => assign("auxiliary", "")}
             disabled={busy}
-            className="flex w-full items-center justify-between px-3 py-1.5 text-xs uppercase hover:bg-muted/50 disabled:opacity-40"
+            className="flex w-full items-center justify-between px-3 py-1.5 text-xs hover:bg-muted/50 disabled:opacity-40"
           >
             <span>All auxiliary tasks</span>
           </button>
@@ -317,11 +317,11 @@ function UseAsMenu({
               type="button"
               onClick={() => assign("auxiliary", t.key)}
               disabled={busy}
-              className="flex w-full items-center justify-between px-3 py-1.5 text-xs uppercase hover:bg-muted/50 disabled:opacity-40"
+              className="flex w-full items-center justify-between px-3 py-1.5 text-xs hover:bg-muted/50 disabled:opacity-40"
             >
               <span>{t.label}</span>
               {mainAuxTask === t.key && (
-                <span className="text-display text-xs tracking-wider text-primary">
+                <span className="text-xs font-medium text-[#0A84FF]">
                   current
                 </span>
               )}
@@ -329,7 +329,7 @@ function UseAsMenu({
           ))}
 
           {error && (
-            <div className="px-3 py-2 text-xs text-destructive border-t border-border/50">
+            <div className="border-t border-white/10 px-3 py-2 text-xs text-[#FF453A]">
               {error}
             </div>
           )}
@@ -392,7 +392,7 @@ function ModelCard({
 
   return (
     <Card
-      className={`min-w-0 max-w-full overflow-hidden${isMain ? " ring-1 ring-primary/40" : ""}`}
+      className={`min-w-0 max-w-full overflow-hidden rounded-[20px] bg-card/60 border border-white/10 backdrop-blur-xl${isMain ? " ring-1 ring-[#0A84FF]/40" : ""}`}
     >
       <CardHeader className="pb-3">
         <div className="flex items-start justify-between gap-2">
@@ -401,16 +401,16 @@ function ModelCard({
               <span className="text-text-tertiary text-xs font-mono">
                 #{rank}
               </span>
-              <CardTitle className="text-sm font-mono-ui truncate">
+              <CardTitle className="truncate text-sm font-mono">
                 {shortModelName(entry.model)}
               </CardTitle>
               {isMain && (
-                <span className="inline-flex items-center gap-0.5 bg-primary/15 px-1.5 py-0.5 text-display text-xs font-medium tracking-wider text-primary">
+                <span className="inline-flex items-center gap-0.5 rounded-xl bg-[#0A84FF]/15 px-1.5 py-0.5 text-xs font-medium text-[#0A84FF]">
                   <Star className="h-2.5 w-2.5" /> main
                 </span>
               )}
               {mainAuxTask && (
-                <span className="inline-flex items-center bg-purple-500/10 px-1.5 py-0.5 text-display text-xs font-medium tracking-wider text-purple-600 dark:text-purple-400">
+                <span className="inline-flex items-center rounded-xl bg-[#BF5AF2]/10 px-1.5 py-0.5 text-xs font-medium text-[#BF5AF2]">
                   aux · {mainAuxTask}
                 </span>
               )}
@@ -502,7 +502,7 @@ function ModelCard({
           </>
         )}
 
-        <div className="flex items-center justify-between text-xs text-text-secondary border-t border-border/30 pt-2">
+        <div className="flex items-center justify-between text-xs text-text-secondary border-t border-white/10 pt-2">
           <div className="flex items-center gap-3">
             {showTokens && entry.estimated_cost > 0 && (
               <span className="flex items-center gap-0.5">
@@ -581,7 +581,7 @@ function AuxiliaryTasksModal({
       aria-modal="true"
       aria-labelledby="aux-modal-title"
     >
-      <div className={cn(themedBody, "relative w-full max-w-2xl max-h-[80vh] border border-border bg-card shadow-2xl flex flex-col")}>
+      <div className={cn(themedBody, "relative w-full max-w-2xl max-h-[80vh] rounded-[20px] border border-white/10 bg-card/80 shadow-2xl backdrop-blur-xl flex flex-col")}>
         <Button
           ghost
           size="icon"
@@ -592,11 +592,11 @@ function AuxiliaryTasksModal({
           <X />
         </Button>
 
-        <header className="p-5 pb-3 border-b border-border">
+        <header className="p-5 pb-3 border-b border-white/10">
           <div className="flex items-center justify-between gap-3 pr-8">
             <h2
               id="aux-modal-title"
-              className="font-mondwest text-display text-base tracking-wider"
+              className="text-base font-semibold"
             >
               Auxiliary Tasks
             </h2>
@@ -605,7 +605,7 @@ function AuxiliaryTasksModal({
               outlined
               onClick={() => setConfirmReset(true)}
               disabled={resetBusy}
-              className="h-6 text-xs uppercase"
+              className="h-6 rounded-xl text-xs"
               prefix={resetBusy ? <Spinner /> : null}
             >
               Reset all to auto
@@ -627,7 +627,7 @@ function AuxiliaryTasksModal({
             return (
               <div
                 key={t.key}
-                className="flex items-center justify-between gap-3 px-3 py-2 border border-border/30 bg-card/50 hover:bg-muted/20 transition-colors"
+                className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-card/50 px-3 py-2 transition-colors hover:bg-muted/30"
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline gap-2">
@@ -646,7 +646,7 @@ function AuxiliaryTasksModal({
                   size="sm"
                   outlined
                   onClick={() => setPicker({ kind: "aux", task: t.key })}
-                  className="h-6 text-xs uppercase"
+                  className="h-6 rounded-xl text-xs"
                 >
                   Change
                 </Button>
@@ -780,7 +780,7 @@ function MoaModelsModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm">
-      <Card className="max-h-[85vh] w-full max-w-2xl overflow-auto">
+      <Card className="max-h-[85vh] w-full max-w-2xl overflow-auto rounded-[20px] bg-card/60 border border-white/10 backdrop-blur-xl">
         <CardHeader>
           <CardTitle className="text-sm">Configure Mixture of Agents presets</CardTitle>
         </CardHeader>
@@ -791,7 +791,7 @@ function MoaModelsModal({
 
           <div className="flex flex-wrap items-center gap-2">
             <select
-              className="border border-border bg-background px-2 py-1 text-xs"
+              className="rounded-xl border border-white/10 bg-muted/30 px-2 py-1 text-xs"
               value={selected}
               onChange={(event) => setSelected(event.target.value)}
             >
@@ -800,7 +800,7 @@ function MoaModelsModal({
             <Button size="sm" outlined onClick={() => setDraft((prev) => ({ ...prev, default_preset: selected }))}>Set default</Button>
             <Button size="sm" ghost disabled={presetNames.length <= 1} onClick={deletePreset}>Delete</Button>
             <input
-              className="border border-border bg-background px-2 py-1 text-xs"
+              className="rounded-xl border border-white/10 bg-muted/30 px-2 py-1 text-xs"
               placeholder="new preset name"
               value={newName}
               onChange={(event) => setNewName(event.target.value)}
@@ -813,9 +813,9 @@ function MoaModelsModal({
           </div>
 
           <div className="space-y-2">
-            <div className="text-display text-xs font-medium tracking-wider">Reference models</div>
+            <div className="text-xs font-medium">Reference models</div>
             {preset.reference_models.map((slot, index) => (
-              <div key={`${selected}-${slot.provider}-${slot.model}-${index}`} className="flex items-center gap-2 border border-border/50 bg-muted/20 px-3 py-2">
+              <div key={`${selected}-${slot.provider}-${slot.model}-${index}`} className="flex items-center gap-2 rounded-xl border border-white/10 bg-muted/30 px-3 py-2">
                 <div className="min-w-0 flex-1 truncate font-mono text-xs text-text-secondary">{slotLabel(slot)}</div>
                 <Button size="sm" outlined onClick={() => setPicker({ kind: "reference", index })}>Change</Button>
                 <Button size="sm" ghost disabled={preset.reference_models.length <= 1} onClick={() => updateSelectedPreset((prev) => ({ ...prev, reference_models: prev.reference_models.filter((_, i) => i !== index) }))}>Remove</Button>
@@ -825,14 +825,14 @@ function MoaModelsModal({
           </div>
 
           <div className="space-y-2">
-            <div className="text-display text-xs font-medium tracking-wider">Aggregator</div>
-            <div className="flex items-center gap-2 border border-border/50 bg-muted/20 px-3 py-2">
+            <div className="text-xs font-medium">Aggregator</div>
+            <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-muted/30 px-3 py-2">
               <div className="min-w-0 flex-1 truncate font-mono text-xs text-text-secondary">{slotLabel(preset.aggregator)}</div>
               <Button size="sm" outlined onClick={() => setPicker({ kind: "aggregator" })}>Change</Button>
             </div>
           </div>
 
-          {error && <div className="text-xs text-destructive">{error}</div>}
+          {error && <div className="text-xs text-[#FF453A]">{error}</div>}
           <div className="flex justify-end gap-2 pt-2">
             <Button ghost onClick={onClose} disabled={busy}>Cancel</Button>
             <Button onClick={save} disabled={busy}>{busy ? "Saving…" : "Save"}</Button>
@@ -933,11 +933,11 @@ function ModelSettingsPanel({
 
       <CardContent className="min-w-0 space-y-3 pt-3">
         {/* Main row */}
-        <div className="flex min-w-0 flex-col gap-2 bg-muted/20 border border-border/50 px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+        <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-white/10 bg-muted/30 px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 mb-0.5">
-              <Star className="h-3 w-3 text-primary" />
-              <span className="text-display text-xs font-medium tracking-wider">
+              <Star className="h-3 w-3 text-[#0A84FF]" />
+              <span className="text-xs font-medium">
                 Main model
               </span>
             </div>
@@ -950,18 +950,18 @@ function ModelSettingsPanel({
           <Button
             size="sm"
             onClick={() => setPicker({ kind: "main" })}
-            className="shrink-0 self-start text-xs uppercase sm:self-center"
+            className="shrink-0 self-start rounded-xl text-xs sm:self-center"
           >
             Change
           </Button>
         </div>
 
         {/* Auxiliary tasks summary + open modal */}
-        <div className="flex min-w-0 flex-col gap-2 bg-muted/20 border border-border/50 px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+        <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-white/10 bg-muted/30 px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 mb-0.5">
               <Cpu className="h-3 w-3 text-text-tertiary" />
-              <span className="text-display text-xs font-medium tracking-wider">
+              <span className="text-xs font-medium">
                 Auxiliary tasks
               </span>
             </div>
@@ -975,17 +975,17 @@ function ModelSettingsPanel({
             size="sm"
             outlined
             onClick={() => setAuxModalOpen(true)}
-            className="shrink-0 self-start text-xs uppercase sm:self-center"
+            className="shrink-0 self-start rounded-xl text-xs sm:self-center"
           >
             Configure
           </Button>
         </div>
 
-        <div className="flex min-w-0 flex-col gap-2 bg-muted/20 border border-border/50 px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+        <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-white/10 bg-muted/30 px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 mb-0.5">
               <Brain className="h-3 w-3 text-text-tertiary" />
-              <span className="text-display text-xs font-medium tracking-wider">
+              <span className="text-xs font-medium">
                 Mixture of Agents
               </span>
             </div>
@@ -1000,7 +1000,7 @@ function ModelSettingsPanel({
             outlined
             onClick={() => setMoaModalOpen(true)}
             disabled={!moa}
-            className="shrink-0 self-start text-xs uppercase sm:self-center"
+            className="shrink-0 self-start rounded-xl text-xs sm:self-center"
           >
             Configure
           </Button>
@@ -1131,7 +1131,7 @@ export default function ModelsPage() {
             size="sm"
             outlined={days !== p.days}
             onClick={() => setDays(p.days)}
-            className="uppercase"
+            className="rounded-xl"
           >
             {p.label}
           </Button>
@@ -1263,7 +1263,7 @@ export default function ModelsPage() {
       {error && (
         <Card>
           <CardContent className="py-6">
-            <p className="text-sm text-destructive text-center">{error}</p>
+            <p className="text-sm text-[#FF453A] text-center">{error}</p>
           </CardContent>
         </Card>
       )}

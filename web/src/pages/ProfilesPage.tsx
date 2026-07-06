@@ -46,7 +46,7 @@ import { usePageHeader } from "@/contexts/usePageHeader";
 import { cn, themedBody } from "@/lib/utils";
 
 // Mirrors hermes_cli/profiles.py::_PROFILE_ID_RE so we can reject obviously
-// invalid names (uppercase, spaces, …) before round-tripping a doomed POST.
+// invalid names (capital letters, spaces, …) before round-tripping a doomed POST.
 const PROFILE_NAME_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 
 /** Braille unicode spinner (`unicode-animations`); static first frame when reduced motion is preferred. */
@@ -125,7 +125,7 @@ function ProfileActionsMenu({
   };
 
   const itemClass =
-    "flex w-full items-center gap-2.5 px-3 py-2 text-xs uppercase tracking-wider hover:bg-muted/50 disabled:opacity-40";
+    "flex w-full items-center gap-2.5 px-3 py-2 text-xs hover:bg-muted/50 disabled:opacity-40";
 
   return (
     <div className="relative" data-profile-actions ref={containerRef}>
@@ -144,7 +144,7 @@ function ProfileActionsMenu({
       {open && (
         <div
           role="menu"
-          className="absolute right-0 top-full z-50 mt-1 min-w-[200px] border border-border bg-card shadow-lg"
+          className="absolute right-0 top-full z-50 mt-1 min-w-[200px] overflow-hidden rounded-[20px] border border-white/10 bg-card/90 shadow-lg backdrop-blur-xl"
         >
           {!isActive && (
             <button
@@ -227,7 +227,7 @@ function ProfileActionsMenu({
             <button
               type="button"
               role="menuitem"
-              className={cn(itemClass, "border-t border-border/50")}
+              className={cn(itemClass, "border-t border-white/5")}
               onClick={run(onRename)}
             >
               <Pencil className="h-4 w-4" />
@@ -239,7 +239,7 @@ function ProfileActionsMenu({
             <button
               type="button"
               role="menuitem"
-              className={cn(itemClass, "text-destructive hover:bg-destructive/10")}
+              className={cn(itemClass, "text-[#FF453A] hover:bg-[#FF453A]/10")}
               onClick={run(onDelete)}
             >
               <Trash2 className="h-4 w-4" />
@@ -750,7 +750,7 @@ export default function ProfilesPage() {
     setEnd(
       <div className="flex items-center gap-2">
         <Button
-          className="uppercase"
+          className="rounded-xl"
           size="sm"
           outlined
           onClick={() => navigate("/profiles/new")}
@@ -758,7 +758,7 @@ export default function ProfilesPage() {
           Build
         </Button>
         <Button
-          className="uppercase"
+          className="rounded-xl"
           size="sm"
           onClick={() => setCreateModalOpen(true)}
         >
@@ -815,7 +815,7 @@ export default function ProfilesPage() {
           <div
             className={cn(
               themedBody,
-              "relative w-full max-w-md border border-border bg-card shadow-2xl flex flex-col max-h-[90vh]",
+              "relative w-full max-w-md rounded-[20px] border border-white/10 bg-card/80 shadow-2xl backdrop-blur-xl flex flex-col max-h-[90vh]",
             )}
           >
             <Button
@@ -828,10 +828,10 @@ export default function ProfilesPage() {
               <X />
             </Button>
 
-            <header className="p-5 pb-3 border-b border-border">
+            <header className="p-5 pb-3 border-b border-white/10">
               <h2
                 id="create-profile-title"
-                className="font-mondwest text-display text-base tracking-wider"
+                className="text-base font-semibold"
               >
                 {t.profiles.newProfile}
               </h2>
@@ -888,7 +888,7 @@ export default function ProfilesPage() {
 
                 <textarea
                   id="profile-description"
-                  className="flex min-h-[64px] w-full border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  className="flex min-h-[64px] w-full rounded-xl border border-white/10 bg-muted/30 px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#0A84FF]/40"
                   placeholder={L.descriptionPlaceholder}
                   value={newDescription}
                   onChange={(e) => setNewDescription(e.target.value)}
@@ -923,8 +923,8 @@ export default function ProfilesPage() {
                 )}
               </div>
 
-              <fieldset className="grid gap-3 border-t border-border pt-4">
-                <legend className="font-mondwest text-display text-xs tracking-wider text-muted-foreground">
+              <fieldset className="grid gap-3 border-t border-white/10 pt-4">
+                <legend className="text-xs font-medium text-muted-foreground">
                   {L.advancedOptions}
                 </legend>
 
@@ -938,7 +938,7 @@ export default function ProfilesPage() {
 
                   <Label
                     className={cn(
-                      "font-mondwest normal-case tracking-normal text-sm cursor-pointer",
+                      "cursor-pointer text-sm",
                       !cloning && "opacity-50",
                     )}
                     htmlFor="clone-all"
@@ -957,7 +957,7 @@ export default function ProfilesPage() {
 
                   <Label
                     className={cn(
-                      "font-mondwest normal-case tracking-normal text-sm cursor-pointer",
+                      "cursor-pointer text-sm",
                       cloning && "opacity-50",
                     )}
                     htmlFor="no-skills"
@@ -969,7 +969,7 @@ export default function ProfilesPage() {
 
               <div className="flex justify-end">
                 <Button
-                  className="uppercase"
+                  className="rounded-xl"
                   size="sm"
                   onClick={handleCreate}
                   disabled={creating}
@@ -987,7 +987,7 @@ export default function ProfilesPage() {
         <Card>
           <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 text-xs">
             <span className="flex items-center gap-2 text-muted-foreground">
-              <Check className="h-3.5 w-3.5 text-success" />
+              <Check className="h-3.5 w-3.5 text-[#32D74B]" />
 
               <span>
                 {L.activeProfile}:{" "}
@@ -1032,7 +1032,10 @@ export default function ProfilesPage() {
             const isEditingModel = editingModelFor === p.name;
             const active = isActive(p);
             return (
-              <Card key={p.name} className="h-full">
+              <Card
+                key={p.name}
+                className="h-full rounded-[20px] bg-card/60 border border-white/10 backdrop-blur-xl"
+              >
                 <CardContent className="flex h-full flex-col gap-2 py-4">
                   {isRenaming ? (
                     <div className="flex flex-col gap-2">
@@ -1062,7 +1065,7 @@ export default function ProfilesPage() {
                             className={cn(
                               "text-xs",
                               invalid
-                                ? "text-destructive"
+                                ? "text-[#FF453A]"
                                 : "text-muted-foreground",
                             )}
                           >
@@ -1167,7 +1170,7 @@ export default function ProfilesPage() {
                           className={cn(
                             "h-1.5 w-1.5 rounded-full",
                             p.gateway_running
-                              ? "bg-success"
+                              ? "bg-[#32D74B]"
                               : "bg-muted-foreground/40",
                           )}
                         />
@@ -1175,7 +1178,7 @@ export default function ProfilesPage() {
                         <span
                           className={cn(
                             p.gateway_running
-                              ? "text-success"
+                              ? "text-[#32D74B]"
                               : "text-muted-foreground",
                           )}
                         >
@@ -1240,7 +1243,7 @@ export default function ProfilesPage() {
           <div
             className={cn(
               themedBody,
-              "relative w-full max-w-lg border border-border bg-card shadow-2xl flex flex-col max-h-[90vh]",
+              "relative w-full max-w-lg rounded-[20px] border border-white/10 bg-card/80 shadow-2xl backdrop-blur-xl flex flex-col max-h-[90vh]",
             )}
           >
             <Button
@@ -1253,10 +1256,10 @@ export default function ProfilesPage() {
               <X />
             </Button>
 
-            <header className="p-5 pb-3 border-b border-border">
+            <header className="p-5 pb-3 border-b border-white/10">
               <h2
                 id="profile-editor-title"
-                className="font-mondwest text-display text-base tracking-wider"
+                className="text-base font-semibold"
               >
                 {editorKind === "model"
                   ? L.editModel
@@ -1299,7 +1302,7 @@ export default function ProfilesPage() {
                     <div className="flex justify-end">
                       <Button
                         size="sm"
-                        className="uppercase"
+                        className="rounded-xl"
                         onClick={() => handleSaveModel(editorName)}
                         disabled={
                           modelSaving ||
@@ -1321,7 +1324,7 @@ export default function ProfilesPage() {
                   <div className="flex items-center justify-between gap-2">
                     <Label
                       htmlFor="profile-desc-editor"
-                      className="font-mondwest text-display text-xs tracking-wider text-muted-foreground"
+                      className="text-xs font-medium text-muted-foreground"
                     >
                       {L.description}
                     </Label>
@@ -1340,7 +1343,7 @@ export default function ProfilesPage() {
 
                   <textarea
                     id="profile-desc-editor"
-                    className="flex min-h-[96px] w-full border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    className="flex min-h-[96px] w-full rounded-xl border border-white/10 bg-muted/30 px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#0A84FF]/40"
                     placeholder={L.descriptionPlaceholder}
                     value={descText}
                     onChange={(e) => setDescText(e.target.value)}
@@ -1349,7 +1352,7 @@ export default function ProfilesPage() {
                   <div className="flex justify-end">
                     <Button
                       size="sm"
-                      className="uppercase"
+                      className="rounded-xl"
                       onClick={() => handleSaveDesc(editorName)}
                       disabled={descSaving}
                     >
@@ -1363,14 +1366,14 @@ export default function ProfilesPage() {
                 <>
                   <Label
                     htmlFor="profile-soul-editor"
-                    className="font-mondwest text-display text-xs tracking-wider text-muted-foreground"
+                    className="text-xs font-medium text-muted-foreground"
                   >
                     {t.profiles.soulSection}
                   </Label>
 
                   <textarea
                     id="profile-soul-editor"
-                    className="flex min-h-[280px] w-full border border-input bg-transparent px-3 py-2 text-sm font-mono shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    className="flex min-h-[280px] w-full rounded-xl border border-white/10 bg-muted/30 px-3 py-2 text-sm font-mono shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#0A84FF]/40"
                     placeholder={t.profiles.soulPlaceholder}
                     value={soulText}
                     onChange={(e) => setSoulText(e.target.value)}
@@ -1379,7 +1382,7 @@ export default function ProfilesPage() {
                   <div className="flex justify-end">
                     <Button
                       size="sm"
-                      className="uppercase"
+                      className="rounded-xl"
                       onClick={() => handleSaveSoul(editorName)}
                       disabled={soulSaving}
                     >

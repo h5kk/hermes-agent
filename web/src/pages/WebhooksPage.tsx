@@ -255,7 +255,6 @@ export default function WebhooksPage() {
   useLayoutEffect(() => {
     setEnd(
       <Button
-        className="uppercase"
         size="sm"
         disabled={!enabled || enabling}
         prefix={<Plus />}
@@ -309,7 +308,7 @@ export default function WebhooksPage() {
           aria-modal="true"
           aria-labelledby="create-webhook-title"
         >
-          <div className={cn(themedBody, "relative w-full max-w-lg border border-border bg-card shadow-2xl flex flex-col max-h-[90vh] overflow-y-auto")}>
+          <div className={cn(themedBody, "relative w-full max-w-lg rounded-[20px] border border-white/10 bg-card/90 shadow-2xl backdrop-blur-xl flex flex-col max-h-[90vh] overflow-y-auto")}>
             <Button
               ghost
               size="icon"
@@ -320,10 +319,10 @@ export default function WebhooksPage() {
               <X />
             </Button>
 
-            <header className="p-5 pb-3 border-b border-border">
+            <header className="p-5 pb-3 border-b border-white/10">
               <h2
                 id="create-webhook-title"
-                className="font-mondwest text-display text-base tracking-wider"
+                className="text-base font-semibold"
               >
                 New subscription
               </h2>
@@ -338,7 +337,7 @@ export default function WebhooksPage() {
 
                 <div className="grid gap-2">
                   <Label>Webhook URL</Label>
-                  <div className="flex items-center gap-2 border border-border bg-background/40 px-3 py-2">
+                  <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-muted/40 px-3 py-2">
                     <span className="flex-1 min-w-0 truncate font-mono text-xs">
                       {created.url}
                     </span>
@@ -348,7 +347,7 @@ export default function WebhooksPage() {
 
                 <div className="grid gap-2">
                   <Label>Secret (shown once)</Label>
-                  <div className="flex items-center gap-2 border border-warning/40 bg-warning/10 px-3 py-2">
+                  <div className="flex items-center gap-2 rounded-xl border border-[#FF9F0A]/30 bg-[#FF9F0A]/10 px-3 py-2">
                     <span className="flex-1 min-w-0 truncate font-mono text-xs">
                       {created.secret}
                     </span>
@@ -358,7 +357,6 @@ export default function WebhooksPage() {
 
                 <div className="flex justify-end">
                   <Button
-                    className="uppercase"
                     size="sm"
                     onClick={closeCreateModal}
                   >
@@ -436,7 +434,7 @@ export default function WebhooksPage() {
                   <Label htmlFor="webhook-prompt">Prompt</Label>
                   <textarea
                     id="webhook-prompt"
-                    className="flex min-h-[80px] w-full border border-border bg-background/40 px-3 py-2 text-sm font-courier shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30 focus-visible:border-foreground/25"
+                    className="flex min-h-[80px] w-full rounded-xl border border-white/10 bg-muted/40 px-3 py-2 text-sm font-mono shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30 focus-visible:border-foreground/25"
                     placeholder="Instructions for the agent when this webhook fires (optional)"
                     value={prompt}
                     onChange={(e) => setPrompt(e.target.value)}
@@ -445,7 +443,6 @@ export default function WebhooksPage() {
 
                 <div className="flex justify-end">
                   <Button
-                    className="uppercase"
                     size="sm"
                     onClick={handleCreate}
                     disabled={creating}
@@ -461,10 +458,10 @@ export default function WebhooksPage() {
       )}
 
       {!enabled && (
-        <Card className="border-warning/50">
+        <Card className="border-[#FF9F0A]/40 bg-card/70">
           <CardContent className="flex flex-col gap-4 py-6 text-sm sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3">
-              <Webhook className="h-5 w-5 shrink-0 text-warning" />
+              <Webhook className="h-5 w-5 shrink-0 text-[#FF9F0A]" />
               <div className="flex flex-col gap-1">
                 <span className="font-medium">Webhook receiver disabled</span>
                 <span className="text-muted-foreground">
@@ -477,7 +474,7 @@ export default function WebhooksPage() {
             </div>
             <Button
               size="sm"
-              className="uppercase shrink-0"
+              className="shrink-0"
               onClick={handleEnableWebhooks}
               disabled={enabling}
               prefix={enabling ? <Spinner /> : <Webhook className="h-4 w-4" />}
@@ -489,19 +486,19 @@ export default function WebhooksPage() {
       )}
 
       {restartMessage && !restartNeeded && (
-        <Card className="border-border">
+        <Card className="border-white/10 bg-card/70">
           <CardContent className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
-            <RotateCw className="h-4 w-4 shrink-0 text-warning" />
+            <RotateCw className="h-4 w-4 shrink-0 text-[#FF9F0A]" />
             <span>{restartMessage}</span>
           </CardContent>
         </Card>
       )}
 
       {restartNeeded && (
-        <Card className="border-warning/50">
+        <Card className="border-[#FF9F0A]/40 bg-card/70">
           <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-2 text-sm">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#FF9F0A]" />
               <span>
                 {restartError ??
                   "Webhooks are enabled, but the gateway still needs a restart before the receiver can come online."}
@@ -509,7 +506,7 @@ export default function WebhooksPage() {
             </div>
             <Button
               size="sm"
-              className="uppercase shrink-0"
+              className="shrink-0"
               onClick={handleRestart}
               disabled={restarting}
               prefix={restarting ? <Spinner /> : <RotateCw className="h-4 w-4" />}
@@ -587,7 +584,6 @@ export default function WebhooksPage() {
                 <Button
                   ghost
                   size="sm"
-                  className="uppercase"
                   disabled={togglingName === sub.name}
                   onClick={() => handleToggleEnabled(sub.name, !sub.enabled)}
                 >

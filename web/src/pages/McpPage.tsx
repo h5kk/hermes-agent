@@ -288,7 +288,7 @@ export default function McpPage() {
   useLayoutEffect(() => {
     setEnd(
       <Button
-        className="uppercase"
+        className="rounded-xl"
         size="sm"
         onClick={() => setCreateModalOpen(true)}
       >
@@ -345,7 +345,7 @@ export default function McpPage() {
           <div
             className={cn(
               themedBody,
-              "relative w-full max-w-lg border border-border bg-card shadow-2xl flex flex-col",
+              "relative w-full max-w-lg rounded-[20px] border border-white/10 bg-card/80 shadow-2xl backdrop-blur-xl flex flex-col",
             )}
           >
             <Button
@@ -358,10 +358,10 @@ export default function McpPage() {
               <X />
             </Button>
 
-            <header className="p-5 pb-3 border-b border-border">
+            <header className="p-5 pb-3 border-b border-white/10">
               <h2
                 id="create-mcp-title"
-                className="font-mondwest text-display text-base tracking-wider"
+                className="text-base font-semibold"
               >
                 Add MCP server
               </h2>
@@ -428,7 +428,7 @@ export default function McpPage() {
                 <Label htmlFor="mcp-env">Environment (KEY=VALUE per line)</Label>
                 <textarea
                   id="mcp-env"
-                  className="flex min-h-[80px] w-full border border-border bg-background/40 px-3 py-2 text-sm font-courier shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30 focus-visible:border-foreground/25"
+                  className="flex min-h-[80px] w-full rounded-xl border border-white/10 bg-muted/40 px-3 py-2 text-sm font-mono shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#0A84FF]/40 focus-visible:border-[#0A84FF]/40"
                   placeholder={"API_KEY=secret\nDEBUG=1"}
                   value={env}
                   onChange={(e) => setEnv(e.target.value)}
@@ -437,7 +437,7 @@ export default function McpPage() {
 
               <div className="flex justify-end">
                 <Button
-                  className="uppercase"
+                  className="rounded-xl"
                   size="sm"
                   onClick={handleCreate}
                   disabled={creating}
@@ -466,7 +466,7 @@ export default function McpPage() {
           <div
             className={cn(
               themedBody,
-              "relative w-full max-w-lg border border-border bg-card shadow-2xl flex flex-col",
+              "relative w-full max-w-lg rounded-[20px] border border-white/10 bg-card/80 shadow-2xl backdrop-blur-xl flex flex-col",
             )}
           >
             <Button
@@ -479,10 +479,10 @@ export default function McpPage() {
               <X />
             </Button>
 
-            <header className="p-5 pb-3 border-b border-border">
+            <header className="p-5 pb-3 border-b border-white/10">
               <h2
                 id="install-mcp-title"
-                className="font-mondwest text-display text-base tracking-wider"
+                className="text-base font-semibold"
               >
                 Install {installEntry.name}
               </h2>
@@ -515,7 +515,7 @@ export default function McpPage() {
 
               <div className="flex justify-end">
                 <Button
-                  className="uppercase"
+                  className="rounded-xl"
                   size="sm"
                   onClick={handleInstallSubmit}
                   disabled={installingName === installEntry.name}
@@ -548,7 +548,7 @@ export default function McpPage() {
         </div>
 
         {restartNote && (
-          <p className="text-xs text-warning">{restartNote}</p>
+          <p className="text-xs text-[#FF9F0A]">{restartNote}</p>
         )}
 
         {servers.length === 0 && (
@@ -564,7 +564,10 @@ export default function McpPage() {
           const result = testResults[server.name];
 
           return (
-            <Card key={server.name}>
+            <Card
+              key={server.name}
+              className="rounded-[20px] bg-card/60 border border-white/10 backdrop-blur-xl"
+            >
               <CardContent
                 className={cn(
                   "flex items-start gap-4 py-4",
@@ -606,7 +609,7 @@ export default function McpPage() {
                   {result && (
                     <div className="mt-2 text-xs">
                       {result.ok ? (
-                        <p className="text-success">
+                        <p className="text-[#32D74B]">
                           {result.tools.length === 0
                             ? "Connected — no tools"
                             : `Tools: ${result.tools
@@ -614,7 +617,7 @@ export default function McpPage() {
                                 .join(", ")}`}
                         </p>
                       ) : (
-                        <p className="text-destructive">
+                        <p className="text-[#FF453A]">
                           {result.error ?? "Connection failed"}
                         </p>
                       )}
@@ -637,7 +640,7 @@ export default function McpPage() {
                         <Power />
                       )
                     }
-                    className={server.enabled ? "text-success" : undefined}
+                    className={server.enabled ? "text-[#32D74B]" : undefined}
                   >
                     {server.enabled ? "Disable" : "Enable"}
                   </Button>
@@ -699,7 +702,10 @@ export default function McpPage() {
           const isInstalling = installingName === entry.name;
 
           return (
-            <Card key={entry.name}>
+            <Card
+              key={entry.name}
+              className="rounded-[20px] bg-card/60 border border-white/10 backdrop-blur-xl"
+            >
               <CardContent className="flex items-start gap-4 py-4">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1 flex-wrap">
@@ -717,7 +723,7 @@ export default function McpPage() {
                         href={entry.source}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-xs text-primary underline underline-offset-2 hover:opacity-80"
+                        className="text-xs text-[#0A84FF] underline underline-offset-2 hover:opacity-80"
                       >
                         source ↗
                       </a>
@@ -763,7 +769,7 @@ export default function McpPage() {
                           href={entry.install_url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-primary underline underline-offset-2 hover:opacity-80"
+                          className="text-[#0A84FF] underline underline-offset-2 hover:opacity-80"
                         >
                           {entry.install_url}
                         </a>
@@ -802,7 +808,7 @@ export default function McpPage() {
                   {entryDiags.map((d, i) => (
                     <p
                       key={`${entry.name}-diag-${i}`}
-                      className="text-xs text-warning mt-1"
+                      className="mt-1 text-xs text-[#FF9F0A]"
                     >
                       {d.message}
                     </p>
@@ -814,7 +820,7 @@ export default function McpPage() {
                     <Badge tone="success">Installed</Badge>
                   ) : (
                     <Button
-                      className="uppercase"
+                      className="rounded-xl"
                       size="sm"
                       onClick={() => handleInstallClick(entry)}
                       disabled={isInstalling}

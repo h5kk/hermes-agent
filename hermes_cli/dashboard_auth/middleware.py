@@ -182,9 +182,17 @@ def _auto_sso_response(request: Request) -> Response | None:
         # Zero → nothing to redirect to. Two+ → user must choose at /login.
         return None
 
+    provider = providers[0]
+    # Auto-SSO is a SILENT OAuth redirect through an IDP. A password-only
+    # provider (e.g. ``basic``) has no silent redirect — its ``start_login``
+    # raises NotImplementedError and ``/auth/login`` would 500 — so the user
+    # must enter credentials at the ``/login`` form instead. Skip auto-SSO
+    # for it and let the ordinary interstitial render the credential form.
+    if getattr(provider, "supports_password", False):
+        return None
+
     from hermes_cli.dashboard_auth.prefix import prefix_from_request
 
-    provider = providers[0]
     prefix = prefix_from_request(request)
     next_param = _safe_next_target(request)
     from urllib.parse import quote

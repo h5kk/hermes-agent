@@ -15,7 +15,7 @@ import asyncio
 import base64
 import binascii
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import hmac
 import importlib.util
 import json
@@ -1776,6 +1776,411 @@ async def delete_managed_file(payload: ManagedFileDelete, request: Request):
         raise HTTPException(status_code=status_code, detail=f"Could not delete path: {exc}")
 
     return {"ok": True, "path": display_path, **_managed_response_meta(policy)}
+
+
+_BOOKMARK_URL_RE = re.compile(r"https?://[^\s<>\"\]\)]+", re.IGNORECASE)
+_BOOKMARK_TRAILING_PUNCT = "\u201d\u2019.,;:!?)]}'\""
+_BOOKMARKS_CHAT_CACHE_TTL_SECONDS = 600
+_BOOKMARKS_RESPONSE_CACHE_TTL_SECONDS = 60
+_BOOKMARKS_BLUEBUBBLES_TIMEOUT_SECONDS = 8.0
+_BOOKMARKS_CHAT_GUID_CACHE: Dict[tuple[str, str], tuple[float, str]] = {}
+_BOOKMARKS_RESPONSE_CACHE: Dict[tuple[str, str, int, int, bool], tuple[float, Dict[str, Any]]] = {}
+
+
+def _normalize_bluebubbles_address(value: Any) -> str:
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    if "@" in text:
+        return text.lower()
+    digits = re.sub(r"\D+", "", text)
+    if len(digits) == 10:
+        digits = "1" + digits
+    return f"+{digits}" if digits else text.lower()
+
+
+def _redact_bookmark_address(value: str) -> str:
+    normalized = _normalize_bluebubbles_address(value)
+    if not normalized:
+        return ""
+    if "@" in normalized:
+        name, _, domain = normalized.partition("@")
+        return f"{name[:2]}***@{domain}" if domain else "***"
+    return f"***{normalized[-4:]}" if len(normalized) > 4 else "***"
+
+
+def _bluebubbles_env() -> tuple[str, str]:
+    try:
+        load_env()
+    except Exception:
+        pass
+    server_url = (
+        os.getenv("BLUEBUBBLES_SERVER_URL")
+        or os.getenv("BLUEBUBBLES_URL")
+        or ""
+    ).strip().rstrip("/")
+    password = (os.getenv("BLUEBUBBLES_PASSWORD") or "").strip()
+    return server_url, password
+
+
+def _bluebubbles_request_json(
+    method: str,
+    path: str,
+    *,
+    server_url: str,
+    password: str,
+    params: Optional[Dict[str, Any]] = None,
+    body: Optional[Dict[str, Any]] = None,
+    timeout: float = 30.0,
+) -> Dict[str, Any]:
+    clean_path = path.strip()
+    if not clean_path.startswith("/"):
+        clean_path = f"/api/v1/{clean_path}"
+    elif not clean_path.startswith("/api/v1/") and clean_path != "/api/v1":
+        clean_path = f"/api/v1{clean_path}"
+    query = dict(params or {})
+    query["password"] = password
+    url = f"{server_url}{clean_path}?{urllib.parse.urlencode(query, doseq=True)}"
+    data = None
+    headers = {"Accept": "application/json", "User-Agent": "hermes-dashboard-bookmarks/1.0"}
+    if body is not None:
+        data = json.dumps(body).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=data, headers=headers, method=method.upper())
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read()
+    except urllib.error.HTTPError as exc:
+        detail = f"BlueBubbles returned HTTP {exc.code}"
+        try:
+            payload = json.loads(exc.read().decode("utf-8", errors="replace"))
+            message = payload.get("message") or payload.get("error") or payload.get("detail")
+            if message:
+                detail = f"{detail}: {message}"
+        except Exception:
+            pass
+        raise HTTPException(status_code=502, detail=detail) from exc
+    except urllib.error.URLError as exc:
+        raise HTTPException(status_code=503, detail=f"BlueBubbles is not reachable: {exc.reason}") from exc
+    if not raw:
+        return {}
+    try:
+        payload = json.loads(raw.decode("utf-8", errors="replace"))
+    except json.JSONDecodeError as exc:
+        raise HTTPException(status_code=502, detail="BlueBubbles returned non-JSON data") from exc
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=502, detail="BlueBubbles returned an unexpected payload")
+    return payload
+
+
+def _bluebubbles_find_chat_guid(server_url: str, password: str, address: str) -> str:
+    needle = _normalize_bluebubbles_address(address)
+    if not needle:
+        raise HTTPException(status_code=400, detail="address is required")
+    cache_key = (server_url, needle)
+    cached = _BOOKMARKS_CHAT_GUID_CACHE.get(cache_key)
+    if cached and time.monotonic() - cached[0] < _BOOKMARKS_CHAT_CACHE_TTL_SECONDS:
+        return cached[1]
+    offset = 0
+    while True:
+        payload = _bluebubbles_request_json(
+            "POST",
+            "chat/query",
+            server_url=server_url,
+            password=password,
+            body={"limit": 200, "offset": offset, "sort": "lastmessage", "with": ["participants"]},
+            timeout=_BOOKMARKS_BLUEBUBBLES_TIMEOUT_SECONDS,
+        )
+        chats = payload.get("data") or []
+        if not isinstance(chats, list):
+            break
+        for chat in chats:
+            if not isinstance(chat, dict):
+                continue
+            candidates = [chat.get("chatIdentifier"), chat.get("guid")]
+            candidates.extend(
+                p.get("address")
+                for p in (chat.get("participants") or [])
+                if isinstance(p, dict)
+            )
+            if any(_normalize_bluebubbles_address(candidate) == needle for candidate in candidates):
+                guid = str(chat.get("guid") or "")
+                if guid:
+                    _BOOKMARKS_CHAT_GUID_CACHE[cache_key] = (time.monotonic(), guid)
+                    return guid
+        if len(chats) < 200:
+            break
+        offset += 200
+    raise HTTPException(status_code=404, detail="No BlueBubbles chat matched that address")
+
+
+def _message_timestamp_ms(value: Any) -> Optional[int]:
+    if value is None:
+        return None
+    if isinstance(value, (int, float)):
+        return int(value * 1000) if value < 10_000_000_000 else int(value)
+    text = str(value).strip()
+    if not text:
+        return None
+    if text.isdigit():
+        return _message_timestamp_ms(int(text))
+    try:
+        return int(datetime.fromisoformat(text.replace("Z", "+00:00")).timestamp() * 1000)
+    except ValueError:
+        return None
+
+
+def _clean_bookmark_url(raw_url: str) -> str:
+    return raw_url.strip().rstrip(_BOOKMARK_TRAILING_PUNCT)
+
+
+def _is_bookmark_url(url: str) -> bool:
+    parsed = urllib.parse.urlsplit(url)
+    if parsed.scheme.lower() not in {"http", "https"}:
+        return False
+    if not parsed.netloc or any(ch in parsed.netloc for ch in "$(){}[]<>\"'`"):
+        return False
+    return True
+
+
+def _bookmark_url_key(url: str) -> str:
+    parsed = urllib.parse.urlsplit(url)
+    scheme = (parsed.scheme or "https").lower()
+    netloc = parsed.netloc.lower()
+    path = urllib.parse.unquote(parsed.path or "/")
+    query = parsed.query
+    return urllib.parse.urlunsplit((scheme, netloc, path.rstrip("/") or "/", query, ""))
+
+
+def _bookmark_title_from_url(url: str) -> str:
+    parsed = urllib.parse.urlsplit(url)
+    parts = [p for p in parsed.path.split("/") if p]
+    candidate = parts[-1] if parts else parsed.netloc
+    candidate = urllib.parse.unquote(candidate).split("?", 1)[0]
+    candidate = re.sub(r"[-_]+", " ", candidate).strip()
+    if not candidate or candidate.isdigit():
+        candidate = parsed.netloc.replace("www.", "")
+    return candidate[:1].upper() + candidate[1:]
+
+
+def _bookmark_tags(url: str, note: str) -> List[str]:
+    parsed = urllib.parse.urlsplit(url)
+    domain = parsed.netloc.lower().removeprefix("www.")
+    haystack = f"{domain} {parsed.path.lower()} {note.lower()}"
+    tags: List[str] = []
+    for token in domain.split(".")[:1]:
+        if token and token not in tags:
+            tags.append(token)
+    categories = {
+        "code": ("github", "gitlab", "npm", "pypi", "stackoverflow", "docs"),
+        "ai": ("claude", "openai", "anthropic", "llm", "model", "huggingface"),
+        "social": ("reddit", "x.com", "twitter", "linkedin", "discord"),
+        "video": ("youtube", "youtu.be", "vimeo", "tiktok"),
+        "news": ("news", "blog", "substack", "medium"),
+    }
+    for tag, needles in categories.items():
+        if any(needle in haystack for needle in needles) and tag not in tags:
+            tags.append(tag)
+    return tags[:5]
+
+
+def _bookmark_summary(url: str, note: str) -> str:
+    domain = urllib.parse.urlsplit(url).netloc.replace("www.", "")
+    title = _bookmark_title_from_url(url)
+    if note:
+        trimmed = note if len(note) <= 180 else note[:177].rstrip() + "…"
+        return f"Saved with note: {trimmed}"
+    return f"Saved link from {domain}; the URL points to “{title}”."
+
+
+def _append_bookmarks_from_messages(
+    messages: List[Dict[str, Any]],
+    *,
+    since_ms: int,
+    from_me_only: bool,
+    limit: int,
+    seen: set[str],
+    items: List[Dict[str, Any]],
+) -> bool:
+    for message in messages:
+        ts_ms = _message_timestamp_ms(message.get("dateCreated") or message.get("date_created"))
+        if ts_ms is None or ts_ms < since_ms:
+            continue
+        is_from_me = bool(message.get("isFromMe") if "isFromMe" in message else message.get("is_from_me"))
+        if from_me_only and not is_from_me:
+            continue
+        text = str(message.get("text") or "")
+        urls = [_clean_bookmark_url(match.group(0)) for match in _BOOKMARK_URL_RE.finditer(text)]
+        if not urls:
+            continue
+        note = _BOOKMARK_URL_RE.sub(" ", text)
+        note = re.sub(r"\s+", " ", note).strip(" -—:\n\t")
+        for url in urls:
+            if not url or not _is_bookmark_url(url):
+                continue
+            key = _bookmark_url_key(url)
+            if key in seen:
+                continue
+            seen.add(key)
+            date = datetime.fromtimestamp(ts_ms / 1000, timezone.utc).isoformat()
+            tags = _bookmark_tags(url, note)
+            items.append({
+                "id": f"{ts_ms}:{len(items)}",
+                "url": url,
+                "domain": urllib.parse.urlsplit(url).netloc.lower().removeprefix("www."),
+                "title": _bookmark_title_from_url(url),
+                "summary": _bookmark_summary(url, note),
+                "tags": tags,
+                "date": date,
+                "timestamp": ts_ms / 1000,
+                "note": note,
+                "message_guid": message.get("guid"),
+                "sent_by_me": is_from_me,
+            })
+            if len(items) >= limit:
+                return True
+    return False
+
+
+def _extract_bookmarks_from_messages(
+    messages: List[Dict[str, Any]],
+    *,
+    since_ms: int,
+    from_me_only: bool,
+    limit: int,
+) -> List[Dict[str, Any]]:
+    seen: set[str] = set()
+    items: List[Dict[str, Any]] = []
+    _append_bookmarks_from_messages(
+        messages,
+        since_ms=since_ms,
+        from_me_only=from_me_only,
+        limit=limit,
+        seen=seen,
+        items=items,
+    )
+    return items
+
+
+@app.get("/api/bookmarks")
+async def get_bluebubbles_bookmarks(
+    address: str = "",
+    days: int = 90,
+    limit: int = 300,
+    from_me_only: bool = True,
+):
+    """Return link bookmarks texted to a BlueBubbles/iMessage self-chat."""
+    started = time.perf_counter()
+    timings: Dict[str, float] = {}
+    address = address.strip()
+    safe_days = max(1, min(int(days or 90), 366))
+    safe_limit = max(1, min(int(limit or 300), 1000))
+    server_url, password = _bluebubbles_env()
+    if not address:
+        allowed = (os.getenv("BLUEBUBBLES_ALLOWED_USERS") or "").strip()
+        address = next((part.strip() for part in allowed.split(",") if part.strip()), "")
+    if not address:
+        raise HTTPException(status_code=400, detail="address query parameter is required")
+    if not server_url or not password:
+        raise HTTPException(
+            status_code=503,
+            detail="BlueBubbles server URL/password are not configured",
+        )
+    normalized_address = _normalize_bluebubbles_address(address)
+    response_cache_key = (server_url, normalized_address, safe_days, safe_limit, bool(from_me_only))
+    cached_response = _BOOKMARKS_RESPONSE_CACHE.get(response_cache_key)
+    if cached_response and time.monotonic() - cached_response[0] < _BOOKMARKS_RESPONSE_CACHE_TTL_SECONDS:
+        payload = dict(cached_response[1])
+        payload["cached"] = True
+        return payload
+    lookup_started = time.perf_counter()
+    chat_guid = _bluebubbles_find_chat_guid(server_url, password, address)
+    timings["chat_lookup_ms"] = round((time.perf_counter() - lookup_started) * 1000, 1)
+    since = datetime.now(timezone.utc) - timedelta(days=safe_days)
+    since_ms = int(since.timestamp() * 1000)
+
+    items: List[Dict[str, Any]] = []
+    seen: set[str] = set()
+    offset = 0
+    page_size = 100
+    pages = 0
+    scanned_messages = 0
+    stop = False
+    while not stop and scanned_messages < 5000:
+        page_started = time.perf_counter()
+        payload = _bluebubbles_request_json(
+            "GET",
+            f"chat/{urllib.parse.quote(chat_guid, safe='')}/message",
+            server_url=server_url,
+            password=password,
+            params={"limit": page_size, "offset": offset, "sort": "DESC"},
+            timeout=_BOOKMARKS_BLUEBUBBLES_TIMEOUT_SECONDS,
+        )
+        timings["message_fetch_ms"] = round(timings.get("message_fetch_ms", 0.0) + ((time.perf_counter() - page_started) * 1000), 1)
+        pages += 1
+        page = payload.get("data") or []
+        if not isinstance(page, list) or not page:
+            break
+        for message in page:
+            if isinstance(message, dict):
+                scanned_messages += 1
+                if _append_bookmarks_from_messages(
+                    [message],
+                    since_ms=since_ms,
+                    from_me_only=from_me_only,
+                    limit=safe_limit,
+                    seen=seen,
+                    items=items,
+                ):
+                    stop = True
+                    break
+                ts_ms = _message_timestamp_ms(message.get("dateCreated") or message.get("date_created"))
+                if ts_ms is not None and ts_ms < since_ms:
+                    stop = True
+                    break
+        if len(page) < page_size:
+            break
+        offset += page_size
+        if offset >= 5000:
+            break
+
+    tag_counts: Dict[str, int] = {}
+    domain_counts: Dict[str, int] = {}
+    for item in items:
+        domain_counts[item["domain"]] = domain_counts.get(item["domain"], 0) + 1
+        for tag in item["tags"]:
+            tag_counts[tag] = tag_counts.get(tag, 0) + 1
+    result = {
+        "items": items,
+        "total": len(items),
+        "days": safe_days,
+        "from_me_only": from_me_only,
+        "source": {
+            "address": address,
+            "server": urllib.parse.urlsplit(server_url).netloc or server_url,
+        },
+        "scanned_messages": scanned_messages,
+        "tags": dict(sorted(tag_counts.items(), key=lambda kv: (-kv[1], kv[0]))),
+        "domains": dict(sorted(domain_counts.items(), key=lambda kv: (-kv[1], kv[0]))[:20]),
+        "cached": False,
+        "profile_ms": round((time.perf_counter() - started) * 1000, 1),
+        "pages_scanned": pages,
+    }
+    _BOOKMARKS_RESPONSE_CACHE[response_cache_key] = (time.monotonic(), result)
+    if result["profile_ms"] >= 1000:
+        _log.warning(
+            "Slow BlueBubbles bookmarks request address=%s days=%s limit=%s from_me_only=%s pages=%s messages=%s total=%s timings=%s total_ms=%s",
+            _redact_bookmark_address(address),
+            safe_days,
+            safe_limit,
+            from_me_only,
+            pages,
+            scanned_messages,
+            len(items),
+            timings,
+            result["profile_ms"],
+        )
+    return result
 
 
 @app.get("/api/fs/list")
@@ -4065,6 +4470,55 @@ def get_model_options(profile: Optional[str] = None, refresh: bool = False):
     except Exception:
         _log.exception("GET /api/model/options failed")
         raise HTTPException(status_code=500, detail="Failed to list model options")
+
+
+class ProjectActiveRequest(BaseModel):
+    id: Optional[str] = None
+    profile: Optional[str] = None
+
+
+def _dashboard_projects_payload(conn) -> Dict[str, Any]:
+    from hermes_cli import projects_db as pdb
+
+    return {
+        "projects": [p.to_dict() for p in pdb.list_projects(conn, include_archived=True)],
+        "active_id": pdb.get_active_id(conn),
+    }
+
+
+@app.get("/api/projects")
+def get_projects(profile: Optional[str] = None):
+    """Return first-class Projects for the dashboard Chat toolbar."""
+    try:
+        with _profile_scope(profile):
+            from hermes_cli import projects_db as pdb
+
+            with pdb.connect_closing() as conn:
+                return _dashboard_projects_payload(conn)
+    except HTTPException:
+        raise
+    except Exception:
+        _log.exception("GET /api/projects failed")
+        raise HTTPException(status_code=500, detail="Failed to list projects")
+
+
+@app.post("/api/projects/active")
+def set_active_project(body: ProjectActiveRequest, profile: Optional[str] = None):
+    """Set/clear the active Project pointer for the selected profile."""
+    try:
+        with _profile_scope(body.profile or profile):
+            from hermes_cli import projects_db as pdb
+
+            with pdb.connect_closing() as conn:
+                pdb.set_active(conn, body.id or None)
+                return _dashboard_projects_payload(conn)
+    except HTTPException:
+        raise
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception:
+        _log.exception("POST /api/projects/active failed")
+        raise HTTPException(status_code=500, detail="Failed to set active project")
 
 
 @app.get("/api/model/recommended-default")
@@ -12184,6 +12638,7 @@ def _resolve_chat_argv(
     sidecar_url: Optional[str] = None,
     profile: Optional[str] = None,
     active_session_file: Optional[str] = None,
+    cwd_override: Optional[str] = None,
 ) -> tuple[list[str], Optional[str], Optional[dict]]:
     """Resolve the argv + cwd + env for the chat PTY.
 
@@ -12248,6 +12703,18 @@ def _resolve_chat_argv(
     if profile_dir is not None:
         env["HERMES_HOME"] = str(profile_dir)
 
+    requested_cwd = str(cwd_override or "").strip()
+    if requested_cwd:
+        resolved_cwd = Path(requested_cwd).expanduser().resolve(strict=False)
+        if not resolved_cwd.is_dir():
+            raise HTTPException(status_code=400, detail=f"Workspace path not found: {requested_cwd}")
+        cwd = resolved_cwd
+        # HERMES_CWD is consumed by the Ink gateway client when it spawns a
+        # profile-scoped gateway child. TERMINAL_CWD is consumed by the attached
+        # in-process gateway and by agent terminal/file tools for new sessions.
+        env["HERMES_CWD"] = str(resolved_cwd)
+        env["TERMINAL_CWD"] = str(resolved_cwd)
+
     if resume:
         latest_resume, _latest_path = _session_latest_descendant(resume)
         if latest_resume:
@@ -12309,6 +12776,7 @@ async def _resolve_chat_argv_async(
     sidecar_url: Optional[str] = None,
     profile: Optional[str] = None,
     active_session_file: Optional[str] = None,
+    cwd_override: Optional[str] = None,
 ) -> tuple[list[str], Optional[str], Optional[dict]]:
     """Resolve chat argv without blocking the dashboard event loop.
 
@@ -12327,6 +12795,8 @@ async def _resolve_chat_argv_async(
     }
     if active_session_file is not None:
         kwargs["active_session_file"] = active_session_file
+    if cwd_override is not None:
+        kwargs["cwd_override"] = cwd_override
 
     async with _get_chat_argv_lock(app):
         return await asyncio.to_thread(
@@ -12492,6 +12962,7 @@ async def pty_ws(ws: WebSocket) -> None:
     # --- spawn PTY ------------------------------------------------------
     resume = ws.query_params.get("resume") or None
     profile = ws.query_params.get("profile") or None
+    cwd_override = ws.query_params.get("cwd") or None
     channel = _channel_or_close_code(ws)
     sidecar_url = _build_sidecar_url(channel) if channel else None
     force_fresh = (ws.query_params.get("fresh") or "").strip().lower() in {
@@ -12514,6 +12985,7 @@ async def pty_ws(ws: WebSocket) -> None:
         "resume": resume,
         "sidecar_url": sidecar_url,
         "profile": profile,
+        "cwd_override": cwd_override,
     }
     if active_session_file is not None:
         resolve_kwargs["active_session_file"] = str(active_session_file)
@@ -12881,6 +13353,8 @@ def mount_spa(application: FastAPI):
 # Built-in dashboard themes — label + description only.  The actual color
 # definitions live in the frontend (web/src/themes/presets.ts).
 _BUILTIN_DASHBOARD_THEMES = [
+    {"name": "visionos",      "label": "visionOS",            "description": "Translucent liquid-glass cards over a depth wallpaper — Apple visionOS"},
+    {"name": "visionos-large", "label": "visionOS (Large)",   "description": "visionOS glass with bigger fonts, buttons, and roomier spacing"},
     {"name": "default",       "label": "Hermes Teal",         "description": "Classic dark teal — the canonical Hermes look"},
     {"name": "default-large", "label": "Hermes Teal (Large)", "description": "Hermes Teal with bigger fonts and roomier spacing"},
     {"name": "nous-blue",     "label": "Nous Blue",           "description": "Light mode — vivid Nous-blue accents on cream canvas"},

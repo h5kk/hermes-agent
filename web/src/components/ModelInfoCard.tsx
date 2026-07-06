@@ -49,7 +49,7 @@ export function ModelInfoCard({
   const hasCaps = caps && Object.keys(caps).length > 0;
 
   return (
-    <div className="border border-border/60 bg-muted/30 px-3 py-2.5 space-y-2">
+    <div className="space-y-2 rounded-[20px] border border-white/10 bg-card/60 px-3 py-2.5 shadow-2xl backdrop-blur-xl">
       <div className="flex items-center gap-4 text-xs">
         <div className="flex items-center gap-1.5 text-muted-foreground">
           <Gauge className="h-3.5 w-3.5" />
@@ -60,7 +60,7 @@ export function ModelInfoCard({
             {formatTokenCount(info.effective_context_length)}
           </span>
           {info.config_context_length > 0 ? (
-            <span className="text-amber-500 text-xs">
+            <span className="text-xs text-[#FF9F0A]">
               (override — auto: {formatTokenCount(info.auto_context_length)})
             </span>
           ) : (
@@ -86,22 +86,22 @@ export function ModelInfoCard({
       {hasCaps && (
         <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
           {caps.supports_tools && (
-            <span className="inline-flex items-center gap-1 bg-success/10 px-2 py-0.5 text-xs font-medium text-success">
+            <span className="inline-flex items-center gap-1 rounded-xl bg-[#32D74B]/10 px-2 py-0.5 text-xs font-medium text-[#32D74B]">
               <Wrench className="h-2.5 w-2.5" /> Tools
             </span>
           )}
           {caps.supports_vision && (
-            <span className="inline-flex items-center gap-1 bg-blue-500/10 px-2 py-0.5 text-xs font-medium text-blue-600 dark:text-blue-400">
+            <span className="inline-flex items-center gap-1 rounded-xl bg-[#0A84FF]/10 px-2 py-0.5 text-xs font-medium text-[#0A84FF]">
               <Eye className="h-2.5 w-2.5" /> Vision
             </span>
           )}
           {caps.supports_reasoning && (
-            <span className="inline-flex items-center gap-1 bg-purple-500/10 px-2 py-0.5 text-xs font-medium text-purple-600 dark:text-purple-400">
+            <span className="inline-flex items-center gap-1 rounded-xl bg-[#BF5AF2]/10 px-2 py-0.5 text-xs font-medium text-[#BF5AF2]">
               <Brain className="h-2.5 w-2.5" /> Reasoning
             </span>
           )}
           {caps.model_family && (
-            <span className="inline-flex items-center gap-1 bg-muted px-2 py-0.5 text-xs font-medium text-text-secondary">
+            <span className="inline-flex items-center gap-1 rounded-xl bg-muted px-2 py-0.5 text-xs font-medium text-text-secondary">
               {caps.model_family}
             </span>
           )}
